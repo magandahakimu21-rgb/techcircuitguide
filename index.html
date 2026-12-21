@@ -1,146 +1,927 @@
+---
+title: "Lithium Battery Charger with Auto Power-Path: BQ24074 and ESP32"
+description: "Build a lithium battery charger with auto power-path using a BQ24074 board, ESP32 and SSD1306 OLED. Run your project while charging, with live status."
+author: "Hakimu Maganda"
+category: "Power Electronics"
+keywords:
+  - lithium battery charger with power path
+  - BQ24074 ESP32 tutorial
+  - charge and use lithium battery at the same time
+  - load sharing Li-ion charger
+  - auto power path battery charger
+  - ESP32 battery voltage monitor
+  - TP4056 vs power path charger
+  - DIY UPS for ESP32
+  - limit LiPo charge to 80 percent
+  - ESP32 battery charger status OLED
+---
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ESP32 LED Blink Guide | Tech Circuit Guide</title>
-  <meta name="description" content="Technical documentation and wiring guide for connecting and controlling an external LED using the ESP32 microcontroller.">
-  <style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Build a lithium battery charger with auto power-path using a BQ24074 board, ESP32 and SSD1306 OLED. Run your project while charging, with live status.">
+<meta name="author" content="Hakimu Maganda">
+<title>Lithium Battery Charger with Auto Power-Path: BQ24074 and ESP32</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --text: #1b1f24;
+    --muted: #55606d;
+    --border: #c9d1d9;
+    --head: #eef2f6;
+    --code-bg: #f4f6f8;
+    --warn-bg: #fff4e5;
+    --warn-border: #d97706;
+    --ok-bg: #e8f6ee;
+    --ok-border: #1f8a4c;
+  }
+  @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-      --primary: #38bdf8;
-      --border: #334155;
-      --code-bg: #0b1120;
+      --bg: #12161b;
+      --text: #e6eaee;
+      --muted: #a3adb8;
+      --border: #333c46;
+      --head: #1c232b;
+      --code-bg: #1a2027;
+      --warn-bg: #3a2a12;
+      --warn-border: #f59e0b;
+      --ok-bg: #13301f;
+      --ok-border: #34d399;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; line-height: 1.6; color: var(--text); background: var(--bg); display: flex; flex-direction: column; min-height: 100vh; }
-    
-    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
-    .brand { font-size: 1.25rem; font-weight: 700; color: var(--primary); text-decoration: none; }
-    .brand span { color: var(--text); }
-    
-    .container { display: flex; flex: 1; max-width: 1400px; margin: 0 auto; width: 100%; }
-    
-    nav.sidebar { width: 260px; background: var(--surface); border-right: 1px solid var(--border); padding: 24px 16px; flex-shrink: 0; height: calc(100vh - 65px); position: sticky; top: 65px; overflow-y: auto; }
-    .category-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 12px; font-weight: 600; }
-    .sidebar ul { list-style: none; margin-bottom: 24px; }
-    .sidebar li { margin-bottom: 6px; }
-    .sidebar a { color: var(--text-muted); text-decoration: none; font-size: 0.95rem; display: block; padding: 6px 12px; border-radius: 6px; transition: all 0.2s; }
-    .sidebar a:hover, .sidebar a.active { color: var(--primary); background: rgba(56, 189, 248, 0.1); font-weight: 500; }
-    
-    main.content { flex: 1; padding: 40px; max-width: 900px; }
-    h1 { font-size: 2rem; margin-bottom: 12px; color: #fff; }
-    p.lead { font-size: 1.1rem; color: var(--text-muted); margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
-    h2 { font-size: 1.4rem; margin: 32px 0 16px; color: var(--primary); }
-    p { margin-bottom: 16px; color: #cbd5e1; }
-    
-    table { width: 100%; border-collapse: collapse; margin: 24px 0; background: var(--surface); border-radius: 8px; overflow: hidden; }
-    th, td { border: 1px solid var(--border); padding: 12px 16px; text-align: left; }
-    th { background: rgba(255, 255, 255, 0.03); color: var(--primary); font-weight: 600; }
-    
-    .code-container { position: relative; margin: 24px 0; background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-    .code-header { display: flex; justify-content: space-between; align-items: center; background: rgba(255, 255, 255, 0.03); padding: 8px 16px; border-bottom: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); }
-    .copy-btn { background: var(--border); border: none; color: var(--text); padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; cursor: pointer; }
-    .copy-btn:hover { background: var(--primary); color: #000; }
-    pre { padding: 16px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.9rem; line-height: 1.5; color: #e2e8f0; }
-    code { font-family: inherit; }
-    
-    @media (max-width: 768px) {
-      .container { flex-direction: column; }
-      nav.sidebar { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
-      main.content { padding: 24px 16px; }
-    }
-  </style>
+  }
+  body {
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+    max-width: 62rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.65;
+  }
+  h1 { font-size: 2rem; line-height: 1.25; margin-bottom: 0.4rem; }
+  h2 { font-size: 1.5rem; margin-top: 2.5rem; border-bottom: 2px solid var(--border); padding-bottom: 0.3rem; }
+  h3 { font-size: 1.2rem; margin-top: 1.8rem; }
+  p, li { font-size: 1.02rem; }
+  .byline { color: var(--muted); }
+  .warning {
+    background: var(--warn-bg);
+    border-left: 5px solid var(--warn-border);
+    padding: 0.8rem 1rem;
+    border-radius: 4px;
+  }
+  .result {
+    background: var(--ok-bg);
+    border-left: 5px solid var(--ok-border);
+    padding: 0.8rem 1rem;
+    border-radius: 4px;
+  }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid var(--border); padding: 0.5rem 0.7rem; text-align: left; vertical-align: top; }
+  th { background: var(--head); }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.9rem;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+</style>
 </head>
 <body>
 
-  <header>
-    <a href="/" class="brand">TechCircuit<span>Guide</span></a>
-    <div><a href="https://github.com/magandahakimu21-rgb/techcircuitguide" target="_blank" style="color: var(--text-muted); text-decoration: none; font-size: 0.9rem;">GitHub</a></div>
-    </header>
+<h1>Lithium Battery Charger with Auto Power-Path: Run Your Project While It Charges</h1>
 
-  <div class="container">
-    <nav class="sidebar">
-      <div class="category-title">ESP32 Core</div>
-      <ul>
-        <li><a href="/" class="active">ESP32 LED Blink</a></li>
-        <li><a href="#pinout">Pinout & Protection</a></li>
-        <li><a href="#code">Arduino C++ Code</a></li>
-      </ul>
+<p class="byline">By Hakimu Maganda | Category: Power Electronics</p>
 
-      <div class="category-title">Upcoming Guides</div>
-      <ul>
-         <li><a href="usb-c-pd-sink-controller.html">USB-C PD Sink Controller</a></li>
-        <li><a href="#" style="opacity: 0.5; pointer-events: none;">ESP32 PWM Dimming</a></li>
-        <li><a href="#" style="opacity: 0.5; pointer-events: none;">Relay Module Interfacing</a></li>
-       <li><a href="/oled-display.html">OLED Display (I2C)</a></li>
-      </ul>
-    </nav>
+<h2>Why Your Battery Project Needs a Power-Path Charger</h2>
 
-    <main class="content">
-      <h1>Connecting and Blinking an External LED with ESP32</h1>
-      <p class="lead">Step-by-step schematic pinout, current-limiting resistor calculations, and verified Arduino C++ verification code.</p>
+<p>You plug a charger into your ESP32 project and it resets, runs hot, or never finishes charging. This is the classic problem with a basic charger board such as the TP4056. It charges a battery, but it cannot tell the battery current apart from your project's current. When both happen at once, the charger can misjudge when the battery is full, and the battery may sit at maximum voltage under constant stress.</p>
 
-      <h2 id="pinout">Hardware Connections</h2>
-      <p>The ESP32 operates at 3.3V logic. Always place a current-limiting resistor (220&Omega; to 330&Omega;) in series with the LED to prevent pulling excessive current from the GPIO pin.</p>
+<p>A <strong>lithium battery charger with auto power-path</strong> fixes this in hardware. Power-path means a circuit that decides whether your project runs from the input, the battery, or both. When outside power is connected, your project runs from the input and any spare current charges the battery. When you unplug the input, your project moves to the battery with no reset. This is also called a <strong>load-sharing Li-ion charger</strong>, and it is how phones and power banks work.</p>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Component Pin</th>
-            <th>ESP32 Connection</th>
-            <th>Notes</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>LED Cathode (-)</td>
-            <td>GND</td>
-            <td>Shorter lead / flat edge of the plastic case</td>
-          </tr>
-          <tr>
-            <td>LED Anode (+)</td>
-            <td>330&Omega; Resistor &rarr; GPIO 23</td>
-            <td>Longer lead connected via current-limiting resistor</td>
-          </tr>
-        </tbody>
-      </table>
+<p>In this guide you will build a charger around a <strong>BQ24074</strong> power-path board. An <strong>ESP32</strong> watches the system. It reads the battery voltage, detects whether outside power is present, shows the charging state on an <strong>SSD1306 OLED</strong>, and can pause charging near 80 percent to help the battery last longer.</p>
 
-      <h2 id="code">Arduino IDE / C++ Verification Sketch</h2>
-      <div class="code-container">
-        <div class="code-header">
-          <span>ESP32_Blink.ino</span>
-          <button class="copy-btn" onclick="copyCode()">Copy Code</button>
-        </div>
-        <pre><code id="sketch-code">const int ledPin = 23;
+<h2>Quick Summary</h2>
 
-void setup() {
-  // Initialize GPIO 23 as an output
-  pinMode(ledPin, OUTPUT);
+<ul>
+  <li><strong>What you will build:</strong> A single-cell lithium charger that powers your project while charging, with live status on an OLED screen.</li>
+  <li><strong>Difficulty:</strong> Intermediate.</li>
+  <li><strong>Estimated build time:</strong> About 2 to 3 hours, plus extra time for calibration and testing.</li>
+  <li><strong>Skills needed:</strong> Breadboard wiring, basic soldering, uploading an Arduino sketch, and measuring voltage with a multimeter.</li>
+</ul>
+
+<p class="warning"><strong>Warning (lithium batteries):</strong> A lithium cell can overheat or catch fire if it is charged incorrectly, shorted, or connected backwards. Use only a single-cell Li-ion or LiPo battery (3.7V nominal, 4.2V when full) with a built-in protection circuit. Check polarity twice. Never leave a new build charging unattended.</p>
+
+<h2>Key Terms in Plain Language</h2>
+
+<ul>
+  <li><strong>Load:</strong> Whatever is being powered. Here it is the boost module and ESP32.</li>
+  <li><strong>CE (charge enable):</strong> A control pin. On the BQ24074 chip, LOW lets the charger charge and HIGH pauses charging.</li>
+  <li><strong>PGOOD:</strong> A status output that goes LOW when valid input power is present.</li>
+  <li><strong>CHG:</strong> A status output that goes LOW while the battery is charging.</li>
+  <li><strong>Open-drain output:</strong> A pin that can only pull a signal down to ground. It needs a pull-up resistor (a resistor to the supply) to produce a HIGH level.</li>
+  <li><strong>ADC (analog-to-digital converter):</strong> The part of the ESP32 that turns a voltage into a number.</li>
+  <li><strong>Boost converter:</strong> A small module that raises a lower voltage to a higher, steady one.</li>
+</ul>
+
+<h2>How the Power-Path Works in This Build</h2>
+
+<ul>
+  <li><strong>Input power connected:</strong> The charger creates a regulated system output (the OUT pin). On the BQ24074 chip this output is regulated at about 4.4V, and spare current charges the battery.</li>
+  <li><strong>Input power removed:</strong> The OUT pin follows the battery voltage, roughly 3.0V to 4.2V, so your project keeps running.</li>
+  <li><strong>Heavy load:</strong> If your project needs more current than the input can give, the battery helps supply it.</li>
+</ul>
+
+<p>Because the OUT voltage moves between about 3.0V and 4.4V, this build adds a boost converter that makes a steady 5V for the ESP32 board.</p>
+
+<p class="warning"><strong>Warning (chip variant):</strong> The 4.4V figure applies to the BQ24074 chip. Related chips in the same family regulate OUT at different voltages. Confirm the chip marking on your board before you rely on any voltage in this guide, and check your board's datasheet.</p>
+
+<h2>Bill of Materials (BOM)</h2>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Quantity</th>
+      <th>Key Specification</th>
+      <th>Notes</th>
+      <th>Where to Buy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>BQ24074 power-path charger board</td>
+      <td>1</td>
+      <td>Single-cell Li-ion/LiPo charger with CE, PGOOD and CHG pins broken out</td>
+      <td>Pad names, jumpers and input limits differ by seller and revision. Verify against your board's silkscreen and datasheet.</td>
+      <td>Electronics distributors, Alibaba, AliExpress</td>
+    </tr>
+    <tr>
+      <td>ESP32 DevKit board</td>
+      <td>1</td>
+      <td>3.3V logic; GPIO34 available (input-only ADC pin)</td>
+      <td>Confirm that your board accepts 5V on its VIN pin.</td>
+      <td>Alibaba, AliExpress, local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Boost converter module (MT3608 type or similar)</td>
+      <td>1</td>
+      <td>Adjustable output; works from an input as low as about 3V</td>
+      <td>Set output to 5.0V before connecting the ESP32. Many modules ship with an unknown output setting.</td>
+      <td>Alibaba, AliExpress, local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Single-cell Li-ion or LiPo battery with protection circuit</td>
+      <td>1</td>
+      <td>3.7V nominal, 4.2V when full</td>
+      <td>Connector polarity must match your charger board. Buy from a seller you trust.</td>
+      <td>Reputable local battery shops, trusted online sellers</td>
+    </tr>
+    <tr>
+      <td>SSD1306 OLED display, I2C</td>
+      <td>1</td>
+      <td>128x64 pixels</td>
+      <td>I2C address is usually 0x3C but can be 0x3D. Check the back of the module.</td>
+      <td>Alibaba, AliExpress, local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Resistor 100k ohm</td>
+      <td>2</td>
+      <td>1/4W, 1 percent preferred</td>
+      <td>Battery voltage divider.</td>
+      <td>Local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Resistor 10k ohm</td>
+      <td>3</td>
+      <td>1/4W</td>
+      <td>Two are pull-ups for PGOOD and CHG. One is a pull-down on CE (see Step 5).</td>
+      <td>Local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Small-signal Schottky diode (BAT54 or similar)</td>
+      <td>2</td>
+      <td>Low forward voltage</td>
+      <td>Protects ESP32 pins from the charger status pins. A 1N4148 also works in this role.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Ceramic capacitor 100nF</td>
+      <td>1</td>
+      <td>10V or higher</td>
+      <td>Steadies the battery voltage reading.</td>
+      <td>Local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Electrolytic capacitor 470uF</td>
+      <td>1</td>
+      <td>10V or higher</td>
+      <td>Goes across the boost output. Watch polarity.</td>
+      <td>Local electronics shops</td>
+    </tr>
+    <tr>
+      <td>USB 5V power source (USB-C charger or similar)</td>
+      <td>1</td>
+      <td>5V, 2A or more recommended</td>
+      <td>Check your charger board's allowed input range and connector type.</td>
+      <td>Local phone accessory shops</td>
+    </tr>
+    <tr>
+      <td>Breadboard and jumper wires</td>
+      <td>1 set</td>
+      <td>Standard</td>
+      <td>Use short, thick wires on power connections.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p class="warning"><strong>Warning (battery type):</strong> This design is for single-cell 3.7V/4.2V Li-ion and LiPo batteries only. Do not connect LiFePO4, NiMH or multi-cell packs.</p>
+
+<h2>Hardware Wiring Table</h2>
+
+<p>Pad names on charger boards vary between sellers and board revisions. Match each connection by the labels printed on your own board, and verify unclear pads against its documentation before applying power.</p>
+
+<h3>Power Connections</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>From Board and Pin</th>
+      <th>To Component and Pin</th>
+      <th>Function</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>USB 5V power source</td>
+      <td>Charger board input (USB connector or input pad)</td>
+      <td>External power</td>
+    </tr>
+    <tr>
+      <td>Battery connector</td>
+      <td>Charger board battery connector or battery pad</td>
+      <td>Battery charges and discharges here. Verify polarity first.</td>
+    </tr>
+    <tr>
+      <td>Charger board OUT pad</td>
+      <td>Boost module IN+</td>
+      <td>System power rail, roughly 3.0V to 4.4V</td>
+    </tr>
+    <tr>
+      <td>Charger board GND</td>
+      <td>Boost IN-, ESP32 GND, OLED GND, divider GND</td>
+      <td>Common ground for everything</td>
+    </tr>
+    <tr>
+      <td>Boost module OUT+ (set to 5.0V)</td>
+      <td>ESP32 VIN pin, and 470uF capacitor positive leg</td>
+      <td>Powers the ESP32</td>
+    </tr>
+    <tr>
+      <td>Boost module OUT-</td>
+      <td>ESP32 GND, and 470uF capacitor negative leg</td>
+      <td>Return path</td>
+    </tr>
+    <tr>
+      <td>ESP32 3V3 pin</td>
+      <td>OLED VCC, and the two PGOOD/CHG pull-up resistors</td>
+      <td>3.3V supply for the display and signal pull-ups</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Signal Connections</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>From Board and Pin</th>
+      <th>To Component and Pin</th>
+      <th>Function</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Battery positive (charger battery pad)</td>
+      <td>R1 100k, then the GPIO34 node</td>
+      <td>Top half of the battery voltage divider</td>
+    </tr>
+    <tr>
+      <td>GPIO34 node</td>
+      <td>R2 100k to GND, and C1 100nF to GND</td>
+      <td>Bottom half of the divider. Halves the battery voltage for the ADC.</td>
+    </tr>
+    <tr>
+      <td>ESP32 GPIO34</td>
+      <td>GPIO34 node</td>
+      <td>Battery voltage input (ADC)</td>
+    </tr>
+    <tr>
+      <td>Charger board PGOOD pad</td>
+      <td>Diode D1 cathode (striped end)</td>
+      <td>Power-good output, isolated by the diode</td>
+    </tr>
+    <tr>
+      <td>Diode D1 anode</td>
+      <td>ESP32 GPIO32, and R3 10k to ESP32 3V3</td>
+      <td>Reads LOW when input power is good</td>
+    </tr>
+    <tr>
+      <td>Charger board CHG pad</td>
+      <td>Diode D2 cathode (striped end)</td>
+      <td>Charging status output, isolated by the diode</td>
+    </tr>
+    <tr>
+      <td>Diode D2 anode</td>
+      <td>ESP32 GPIO33, and R4 10k to ESP32 3V3</td>
+      <td>Reads LOW while charging</td>
+    </tr>
+    <tr>
+      <td>ESP32 GPIO25</td>
+      <td>Charger board CE pad</td>
+      <td>LOW enables charging, HIGH pauses it</td>
+    </tr>
+    <tr>
+      <td>Charger board CE pad</td>
+      <td>R5 10k to GND</td>
+      <td>Keeps charging enabled whenever the ESP32 is off, asleep or not yet started. Check whether your board already has this pull-down (see Step 3).</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Communication Connections (I2C Display)</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>From Board and Pin</th>
+      <th>To Component and Pin</th>
+      <th>Function</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>ESP32 GPIO21</td>
+      <td>OLED SDA</td>
+      <td>I2C data line</td>
+    </tr>
+    <tr>
+      <td>ESP32 GPIO22</td>
+      <td>OLED SCL</td>
+      <td>I2C clock line</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p><strong>Why the two diodes matter:</strong> PGOOD and CHG can only pull a signal down. On many boards they also drive indicator LEDs from the charger's own supply, so a released pin may float up to a voltage above 3.3V. An ESP32 pin cannot safely accept that. A small diode plus a pull-up to 3.3V blocks the higher voltage and still gives the ESP32 a clean LOW or HIGH. This works whichever way your board's LED circuit is built.</p>
+
+<p class="warning"><strong>Warning (GPIO and ADC limits):</strong> ESP32 GPIO pins accept 3.3V at most. Never connect PGOOD, CHG or the battery positive straight to a GPIO or ADC pin. The battery is up to 4.2V, which is why a divider is required. Check the diode direction before powering up.</p>
+
+<h3>Charger Board Settings to Verify</h3>
+
+<p>These items depend on your seller and board revision. Do not assume any default. Read your board's silkscreen and documentation.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>Setting</th>
+      <th>Recommended Target</th>
+      <th>What to Verify</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Fast-charge current</td>
+      <td>About half of the battery capacity per hour or less (for example 0.5A for a 1000mAh to 2000mAh cell)</td>
+      <td>How your board selects charge current (solder jumpers or a resistor). Some boards will not charge until a current option is selected.</td>
+    </tr>
+    <tr>
+      <td>Input current limit</td>
+      <td>At or below what your USB source can supply</td>
+      <td>How your board sets the limit and what its default state is.</td>
+    </tr>
+    <tr>
+      <td>CE pin default state</td>
+      <td>LOW (charging enabled) when nothing drives it</td>
+      <td>Measure CE to GND with the ESP32 disconnected and power applied. If it is not LOW, keep the 10k pull-down R5.</td>
+    </tr>
+    <tr>
+      <td>Temperature input (thermistor pin)</td>
+      <td>Valid level even without a thermistor</td>
+      <td>Whether your board needs a jumper or a fixed resistor when no thermistor is fitted.</td>
+    </tr>
+    <tr>
+      <td>Allowed input voltage</td>
+      <td>5V from USB</td>
+      <td>The maximum input your board and connector are rated for.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Schematic Diagram</h2>
+
+<p>Diagram 1 shows how power flows through the system.</p>
+
+<pre>
+ INPUT POWER                 POWER-PATH CHARGER                 YOUR PROJECT
+ (USB 5V source)             (BQ24074 board)
+
+ +--------------+  input   +--------------------+   OUT    +--------------+  5.0V  +----------+
+ | USB 5V       |---------&gt;|                    |---------&gt;| Boost module |-------&gt;|  ESP32   |
+ | source       |          | Charges battery    | 3.0-4.4V | (set to 5V)  |        |  (VIN)   |
+ +--------------+          | and powers system  |          +--------------+        +----------+
+                           | at the same time   |
+ +--------------+  battery |                    |
+ | Li-ion/LiPo  |&lt;--------&gt;|                    |
+ | (protected)  |          +--------------------+
+ +--------------+
+
+ All grounds are tied together (charger GND = boost GND = ESP32 GND = OLED GND).
+</pre>
+
+<p>Diagram 2 shows the sensing and control circuit between the charger board and the ESP32.</p>
+
+<pre>
+ Battery + ---[R1 100k]---+---[R2 100k]--- GND
+                          |
+                          +---||--- GND          (C1 100nF)
+                          |
+                          +------------------&gt; ESP32 GPIO34  (battery voltage)
+
+
+ ESP32 3V3 ---[R3 10k]---+-----------------------&gt; ESP32 GPIO32  (power good)
+                         |
+                         +----|&gt;|---- Charger PGOOD pad
+                         (D1: anode toward the ESP32, striped end toward the charger)
+
+
+ ESP32 3V3 ---[R4 10k]---+-----------------------&gt; ESP32 GPIO33  (charging)
+                         |
+                         +----|&gt;|---- Charger CHG pad
+                         (D2: anode toward the ESP32, striped end toward the charger)
+
+
+ ESP32 GPIO25 ------+---------------------------&gt; Charger CE pad
+                     |
+                     +---[R5 10k]--- GND        (CE pull-down, see Step 3)
+
+
+ ESP32 GPIO21 ----------------------------------&gt; OLED SDA
+ ESP32 GPIO22 ----------------------------------&gt; OLED SCL
+ ESP32 3V3 -------------------------------------&gt; OLED VCC
+</pre>
+
+<p><strong>Board revision note:</strong> If your charger board has different pad names, a different input connector, or extra solder jumpers, follow the same logic: battery to the battery pad, OUT to the boost input, and status pads through the diodes. Verify unclear pads against your board's silkscreen or datasheet before applying power.</p>
+
+<h2>Code (Arduino C++ for ESP32)</h2>
+
+<p><strong>Board package:</strong> esp32 by Espressif Systems. Use a recent version, because the sketch uses analogReadMilliVolts. In the Arduino IDE, select the board called ESP32 Dev Module.</p>
+<p><strong>Libraries (install from Library Manager):</strong> Adafruit SSD1306 and Adafruit GFX Library. Install Adafruit BusIO as well if the IDE asks for it.</p>
+<p>Lines that start with the number symbol, such as include and define lines, are normal C++ commands, not formatting.</p>
+
+<pre><code>/*
+  Lithium Battery Charger with Auto Power-Path - ESP32 Monitor
+  Tech Circuit Guide
+  Author: Hakimu Maganda
+  Hardware: ESP32 + BQ24074 power-path charger board + SSD1306 OLED
+
+  What it does:
+  - Detects external power (PGOOD, active LOW)
+  - Detects charging (CHG, active LOW; fast flashing means a charge timer fault)
+  - Measures battery voltage through a 100k/100k divider on GPIO34
+  - Estimates battery percentage (approximate only)
+  - Optionally pauses charging near a set voltage using the CE pin
+  - Goes to deep sleep if the battery is nearly empty and no external power is present
+*/
+
+#include &lt;Arduino.h&gt;
+#include &lt;Wire.h&gt;
+#include &lt;Adafruit_GFX.h&gt;
+#include &lt;Adafruit_SSD1306.h&gt;
+#include "esp_sleep.h"
+
+// ---------------- Pin settings (change here if you wire differently) ----------------
+#define I2C_SDA_PIN   21   // OLED SDA
+#define I2C_SCL_PIN   22   // OLED SCL
+#define PIN_VBAT_ADC  34   // Battery divider midpoint (input-only ADC pin)
+#define PIN_PGOOD     32   // Charger PGOOD via diode: LOW = valid input power
+#define PIN_CHG       33   // Charger CHG via diode: LOW = charging
+#define PIN_CE        25   // Charger CE: LOW = charging enabled, HIGH = charging paused
+
+// ---------------- Display settings ----------------
+#define SCREEN_WIDTH  128
+#define SCREEN_HEIGHT 64
+#define OLED_ADDR     0x3C   // Use 0x3D if your display uses that address
+
+// ---------------- Measurement settings ----------------
+const float   DIVIDER_RATIO = 2.0f;    // 100k + 100k divider halves the voltage
+const float   VBAT_CAL      = 1.000f;  // Calibration: multimeter volts divided by displayed volts
+const uint8_t ADC_SAMPLES   = 32;      // Readings averaged for a stable value
+
+// ---------------- Battery-life option ----------------
+// Set LIMIT_CHARGE to true to pause charging near 80 percent and reduce battery stress.
+// Voltage is read while charging, so it reads slightly above the resting voltage.
+const bool  LIMIT_CHARGE    = false;
+const float CHARGE_STOP_V   = 4.00f;   // Pause charging at or above this voltage
+const float CHARGE_RESUME_V = 3.90f;   // Resume charging at or below this voltage
+
+// ---------------- Low-battery settings ----------------
+// Your battery's own protection circuit is the real safety net.
+const float    LOW_BATT_WARN_V = 3.45f;                 // Shows BATTERY LOW
+const float    CUTOFF_V        = 3.30f;                 // Deep sleep below this (no input power)
+const uint64_t SLEEP_US        = 60ULL * 1000000ULL;    // Wake and re-check every 60 seconds
+
+// ---------------- Approximate Li-ion voltage to percent table ----------------
+struct CurvePoint {
+  float volts;
+  float percent;
+};
+
+const CurvePoint CURVE[] = {
+  { 3.30f,   0.0f },
+  { 3.50f,   5.0f },
+  { 3.65f,  20.0f },
+  { 3.75f,  40.0f },
+  { 3.85f,  60.0f },
+  { 3.95f,  75.0f },
+  { 4.05f,  90.0f },
+  { 4.20f, 100.0f }
+};
+
+const uint8_t CURVE_COUNT = sizeof(CURVE) / sizeof(CURVE[0]);
+
+// ---------------- Global variables ----------------
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &amp;Wire, -1);
+bool oledOk = false;
+
+bool          chargeEnabled = true;
+bool          lastChg       = false;
+uint8_t       chgToggles    = 0;
+bool          timerFault    = false;
+unsigned long windowStart   = 0;
+unsigned long lastSample    = 0;
+unsigned long lastUpdate    = 0;
+uint8_t       lowCount      = 0;
+
+// ---------------- Battery percentage estimate ----------------
+float percentFromVoltage(float v) {
+  if (v &lt;= CURVE[0].volts) return 0.0f;
+  if (v &gt;= CURVE[CURVE_COUNT - 1].volts) return 100.0f;
+
+  for (uint8_t i = 1; i &lt; CURVE_COUNT; i++) {
+    if (v &lt;= CURVE[i].volts) {
+      float span = CURVE[i].volts - CURVE[i - 1].volts;
+      float frac = (v - CURVE[i - 1].volts) / span;
+      return CURVE[i - 1].percent + frac * (CURVE[i].percent - CURVE[i - 1].percent);
+    }
+  }
+  return 100.0f;
 }
 
-void loop() {
-  digitalWrite(ledPin, HIGH); // Turn the LED on
-  delay(1000);                // Wait 1 second
-  digitalWrite(ledPin, LOW);  // Turn the LED off
-  delay(1000);                // Wait 1 second
-}</code></pre>
-      </div>
-    </main>
-  </div>
+// ---------------- Battery voltage (averaged) ----------------
+float readBatteryVolts() {
+  uint32_t sum = 0;
+  for (uint8_t i = 0; i &lt; ADC_SAMPLES; i++) {
+    sum += analogReadMilliVolts(PIN_VBAT_ADC);
+    delayMicroseconds(200);
+  }
+  float pinVolts = ((float)sum / (float)ADC_SAMPLES) / 1000.0f;
+  return pinVolts * DIVIDER_RATIO * VBAT_CAL;
+}
 
-  <script>
-    function copyCode() {
-      const code = document.getElementById('sketch-code').innerText;
-      navigator.clipboard.writeText(code).then(() => {
-        const btn = document.querySelector('.copy-btn');
-        btn.innerText = 'Copied!';
-        setTimeout(() => { btn.innerText = 'Copy Code'; }, 2000);
-      });
-    }
-  </script>
+// ---------------- Charge control (CE: LOW = enabled) ----------------
+void setCharge(bool enable) {
+  if (enable == chargeEnabled) return;
+  chargeEnabled = enable;
+  digitalWrite(PIN_CE, enable ? LOW : HIGH);
+  Serial.println(enable ? "Charging enabled" : "Charging paused (CE high)");
+}
+
+void updateChargeLimit(float vbat) {
+  if (!LIMIT_CHARGE) {
+    setCharge(true);
+    return;
+  }
+  if (chargeEnabled &amp;&amp; vbat &gt;= CHARGE_STOP_V) {
+    setCharge(false);
+  } else if (!chargeEnabled &amp;&amp; vbat &lt;= CHARGE_RESUME_V) {
+    setCharge(true);
+  }
+}
+
+// ---------------- Charge timer fault detection (CHG flashes quickly) ----------------
+void sampleChg(bool chgNow) {
+  if (chgNow != lastChg) {
+    chgToggles++;
+    lastChg = chgNow;
+  }
+  if (millis() - windowStart &gt;= 2000) {
+    timerFault = (chgToggles &gt;= 6);
+    chgToggles = 0;
+    windowStart = millis();
+  }
+}
+
+// ---------------- Protective deep sleep ----------------
+// In deep sleep the ESP32 no longer drives the CE pin. The 10k pull-down
+// on CE (R5) keeps charging enabled, which is the safe default.
+void enterProtectiveSleep() {
+  Serial.println("Battery very low and no external power. Entering deep sleep.");
+  if (oledOk) {
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor(0, 20);
+    display.println("LOW BATTERY");
+    display.println("Sleeping...");
+    display.display();
+    delay(1500);
+    display.ssd1306_command(SSD1306_DISPLAYOFF);
+  }
+  esp_sleep_enable_timer_wakeup(SLEEP_US);
+  esp_deep_sleep_start();
+}
+
+// ---------------- Read everything and update the screen ----------------
+void updateStatus() {
+  bool  usb  = (digitalRead(PIN_PGOOD) == LOW);
+  bool  chg  = (digitalRead(PIN_CHG) == LOW);
+  float vbat = readBatteryVolts();
+  float pct  = percentFromVoltage(vbat);
+
+  updateChargeLimit(vbat);
+
+  if (!usb &amp;&amp; vbat &lt; CUTOFF_V) {
+    lowCount++;
+  } else {
+    lowCount = 0;
+  }
+  if (lowCount &gt;= 5) {
+    enterProtectiveSleep();
+  }
+
+  const char* state;
+  if (timerFault)                    state = "CHARGE FAULT";
+  else if (usb &amp;&amp; chg)               state = "USB + CHARGING";
+  else if (usb &amp;&amp; !chargeEnabled)    state = "USB, CHARGE HOLD";
+  else if (usb)                      state = "USB, CHARGED";
+  else if (vbat &lt; LOW_BATT_WARN_V)   state = "BATTERY LOW";
+  else                               state = "BATTERY ONLY";
+
+  if (oledOk) {
+    display.clearDisplay();
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+
+    display.setCursor(0, 0);
+    display.println(state);
+
+    display.setCursor(0, 16);
+    display.print("Vbat: ");
+    display.print(vbat, 2);
+    display.println("V");
+
+    display.setCursor(0, 28);
+    display.print("Level: ~");
+    display.print(pct, 0);
+    display.println("%");
+
+    display.setCursor(0, 40);
+    display.print("Input: ");
+    display.println(usb ? "GOOD" : "NONE");
+
+    display.setCursor(0, 52);
+    display.print("Charge: ");
+    display.print(chargeEnabled ? "ENABLED" : "PAUSED");
+
+    display.display();
+  }
+
+  Serial.printf("State=%s Vbat=%.2fV Level=~%.0f%% PG=%d CHG=%d ChargeEnabled=%d\n",
+                state, vbat, pct, usb, chg, chargeEnabled);
+}
+
+// ---------------- Setup ----------------
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+
+  pinMode(PIN_CE, OUTPUT);
+  digitalWrite(PIN_CE, LOW);       // Charging enabled by default
+  pinMode(PIN_PGOOD, INPUT);       // Uses the external 10k pull-up to 3V3
+  pinMode(PIN_CHG, INPUT);         // Uses the external 10k pull-up to 3V3
+  pinMode(PIN_VBAT_ADC, INPUT);
+  analogSetPinAttenuation(PIN_VBAT_ADC, ADC_11db);
+
+  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+  oledOk = display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
+  if (!oledOk) {
+    Serial.println("WARNING: OLED not found. Continuing with Serial output only.");
+  }
+
+  lastChg = (digitalRead(PIN_CHG) == LOW);
+  windowStart = millis();
+
+  Serial.println("Power-path charger monitor ready.");
+}
+
+// ---------------- Main loop ----------------
+void loop() {
+  unsigned long now = millis();
+
+  if (now - lastSample &gt;= 50) {
+    lastSample = now;
+    sampleChg(digitalRead(PIN_CHG) == LOW);
+  }
+
+  if (now - lastUpdate &gt;= 500) {
+    lastUpdate = now;
+    updateStatus();
+  }
+}
+</code></pre>
+
+<h2>Step-by-Step Guide</h2>
+
+<h3>Step 1: Read Your Charger Board's Documentation</h3>
+<ul>
+  <li>Find the chip marking and confirm it is a BQ24074.</li>
+  <li>Locate the pads for input, battery, OUT, GND, CE, PGOOD and CHG on the silkscreen.</li>
+  <li>Note how your board sets charge current and input current limit. Do not assume defaults.</li>
+</ul>
+
+<h3>Step 2: Check Battery Polarity Before Connecting</h3>
+<ul>
+  <li>Battery connectors from different sellers can be wired in opposite ways, even when the plug fits.</li>
+  <li>Use a multimeter on the battery plug to find the positive wire and compare it with the marking on the charger board.</li>
+  <li>If the polarity is reversed, do not connect it. Re-pin the connector first.</li>
+</ul>
+
+<p class="warning"><strong>Warning (polarity):</strong> A reversed battery can destroy the charger board and may cause a fire.</p>
+
+<h3>Step 3: Bench-Test the Power-Path and the CE Pin</h3>
+<ul>
+  <li>Connect only the battery and the charger board. Put the multimeter between OUT and GND.</li>
+  <li>With no input power, OUT should be close to the battery voltage.</li>
+  <li>Plug in the USB source. OUT should rise to a regulated value (about 4.4V on a BQ24074) and the charging indicator on your board should light.</li>
+  <li>With the ESP32 still disconnected, measure CE to GND. If it reads LOW, charging is enabled by default. If it floats or reads HIGH, make sure the 10k pull-down R5 is fitted.</li>
+</ul>
+
+<h3>Step 4: Set the Boost Module Before Connecting the ESP32</h3>
+<ul>
+  <li>Connect the boost module input to the charger OUT pad, or to a bench supply at about 3.7V.</li>
+  <li>Turn the small adjustment screw until the output reads exactly 5.0V on the multimeter.</li>
+  <li>The 5.0V setting must stay above the maximum OUT voltage of your charger.</li>
+  <li>Fit the 470uF capacitor across the boost output, matching the polarity marks.</li>
+</ul>
+
+<p class="warning"><strong>Warning (boost output):</strong> Do not connect the ESP32 until the boost output is confirmed at 5.0V. Many boost modules ship with an output set much higher, which can destroy the ESP32.</p>
+
+<h3>Step 5: Build the Sensing Circuit</h3>
+<ul>
+  <li>Make the battery divider: battery positive, then R1 (100k), then the GPIO34 node, then R2 (100k) to GND. Add C1 (100nF) from the GPIO34 node to GND.</li>
+  <li>Fit diodes D1 and D2 with the striped end (cathode) facing the charger pads.</li>
+  <li>Connect R3 and R4 (10k) from the ESP32 side of each diode to the ESP32 3V3 pin.</li>
+  <li>Fit R5 (10k) from the CE pad to GND if Step 3 showed that CE does not default to LOW.</li>
+  <li>Double-check diode direction. A reversed diode gives wrong readings.</li>
+</ul>
+
+<h3>Step 6: Wire the ESP32 and OLED</h3>
+<ul>
+  <li>Connect GPIO32 to the PGOOD diode node, GPIO33 to the CHG diode node and GPIO25 to the CE pad.</li>
+  <li>Connect the OLED to 3V3, GND, GPIO21 (SDA) and GPIO22 (SCL).</li>
+  <li>Join all grounds together before applying power.</li>
+</ul>
+
+<h3>Step 7: Upload the Code</h3>
+<ul>
+  <li>Install the board package and libraries listed in the code section.</li>
+  <li>Select ESP32 Dev Module and the correct port, then click Upload.</li>
+  <li>If the upload stalls at the message "Connecting", hold the BOOT button on the ESP32 until it starts.</li>
+  <li>Open the Serial Monitor at 115200 baud to see live readings.</li>
+</ul>
+
+<h3>Step 8: Calibrate the Battery Voltage</h3>
+<ul>
+  <li>Measure the battery voltage with a multimeter and compare it with the Vbat value shown on the screen.</li>
+  <li>Divide the multimeter reading by the displayed reading and enter that number as VBAT_CAL near the top of the sketch.</li>
+  <li>Upload again and confirm the two readings now match closely.</li>
+</ul>
+
+<h3>Step 9: Test Every Power Situation</h3>
+<ul>
+  <li>Plug in the USB source. The screen should show USB + CHARGING while the battery is not full.</li>
+  <li>Unplug the USB source. The ESP32 must keep running without a reset and show BATTERY ONLY.</li>
+  <li>Plug the source back in. Charging should resume while the project stays on.</li>
+  <li>Optional: set LIMIT_CHARGE to true, upload again, and confirm the screen shows USB, CHARGE HOLD once the stop voltage is reached.</li>
+</ul>
+
+<p class="result"><strong>Expected Result:</strong> The screen shows the correct state for each situation, the displayed battery voltage matches your multimeter, and the ESP32 never resets when you plug or unplug the input.</p>
+
+<h2>Troubleshooting and FAQs</h2>
+
+<h3>Wiring Faults</h3>
+
+<p><strong>The battery does not charge. What should I check?</strong></p>
+<p>Check battery polarity at the connector, confirm the CE pad is LOW, and confirm the input source is within your board's allowed range. Check how your board selects charge current, because some boards will not charge until an option is chosen. Also look for the charging indicator on your board.</p>
+
+<p><strong>The charging light turned off. Is the battery full?</strong></p>
+<p>Usually yes, but this depends on the board. Many BQ24074 boards have no separate "done" light, so the charging light turning off means the charge cycle ended. If the status flashes quickly instead, the charger is reporting a timer fault, and the sketch shows CHARGE FAULT.</p>
+
+<p><strong>The ESP32 resets when I plug or unplug the input.</strong></p>
+<p>The boost module input is probably dipping. Use short, thick wires, make sure the 470uF capacitor is fitted on the boost output, and confirm the boost module is set to 5.0V and can handle the ESP32's current peaks.</p>
+
+<p><strong>The power-good or charging reading never changes.</strong></p>
+<p>Check that each diode has its striped end facing the charger, that each 10k pull-up goes to 3V3, and that all grounds are joined.</p>
+
+<h3>Compile and Upload Errors</h3>
+
+<p><strong>The error says analogReadMilliVolts was not declared. How do I fix it?</strong></p>
+<p>Update the esp32 board package to a recent version in the Boards Manager, then compile again.</p>
+
+<p><strong>The error says Adafruit_SSD1306.h: No such file or directory.</strong></p>
+<p>Install Adafruit SSD1306 and Adafruit GFX Library from the Library Manager. Install Adafruit BusIO too if the IDE asks for it.</p>
+
+<p><strong>The upload stops at "Connecting". What now?</strong></p>
+<p>Hold the BOOT button on the ESP32 as the upload starts, use a USB cable that carries data (not a charge-only cable), and install the USB driver that matches your board.</p>
+
+<h3>Debugging Tips</h3>
+
+<ul>
+  <li>Open the Serial Monitor first. If the OLED stays blank, the sketch still prints status, which separates display faults from charger faults.</li>
+  <li>If the OLED is blank, check the I2C address (0x3C or 0x3D) and that SDA and SCL are not swapped.</li>
+  <li>If Vbat on the screen is far from the multimeter reading, check R1 and R2 values and then calibrate with VBAT_CAL.</li>
+  <li>Measure the voltage at the GPIO34 node. At a full battery of 4.2V it should read about 2.1V.</li>
+</ul>
+
+<h3>Long-Tail Questions</h3>
+
+<p><strong>Can I use a TP4056 board instead of a power-path charger?</strong></p>
+<p>A TP4056 can charge a battery, but it has no power-path. When a project is attached, the charger cannot separate project current from battery current, so charging may not end correctly. For a project that runs while charging, a power-path charger is the safer choice.</p>
+
+<p><strong>Can I charge a lithium battery and use it at the same time?</strong></p>
+<p>Yes, with a power-path charger such as the BQ24074. The project runs from the input power and the spare current charges the battery.</p>
+
+<p><strong>How do I stop a LiPo battery charging at 80 percent?</strong></p>
+<p>Set LIMIT_CHARGE to true in the sketch. The ESP32 raises the CE pin at the stop voltage, which pauses charging. It lowers CE again when the voltage falls to the resume level. Tune CHARGE_STOP_V and CHARGE_RESUME_V for your cell.</p>
+
+<p><strong>Why does the battery percentage change when I plug in the charger?</strong></p>
+<p>Battery voltage rises while charging and drops under load, so the percentage is only an estimate. For the most accurate reading, check the voltage after the battery has rested.</p>
+
+<p><strong>Can I power this build from a solar panel?</strong></p>
+<p>Some BQ24074 boards accept a solar panel input, but allowed voltage differs between boards. Check your board's rated input range in its documentation before connecting a panel.</p>
+
+<p><strong>Can I use this with a LiFePO4 battery?</strong></p>
+<p>No. This design is for 3.7V/4.2V Li-ion and LiPo cells. LiFePO4 cells need a charger made for that chemistry.</p>
+
+<p><strong>Why not connect the OUT pin directly to the ESP32 3V3 pin?</strong></p>
+<p>OUT can be as high as about 4.4V, which is above the 3.3V limit of that pin. The boost module and the ESP32 board's own regulator produce a safe, steady supply instead.</p>
+
+<p><strong>Can I add Wi-Fi reporting later?</strong></p>
+<p>Yes. GPIO34 is on the ADC1 group of the ESP32, which keeps working while Wi-Fi is on. Some other ESP32 analog pins stop working during Wi-Fi, so keep the battery sense on GPIO34.</p>
+
+<h2>Engagement and Next Steps</h2>
+
+<p>You now have a lithium battery charger that keeps your project running while it charges and switches to battery power without a reset. If this guide helped you, leave a comment with the battery and charger board you used, and share a photo of your finished build. Subscribe to Tech Circuit Guide for the next power electronics project.</p>
+
+<h3>Ideas to Upgrade This Project</h3>
+
+<ul>
+  <li>Add a current sensor to log charge and discharge current.</li>
+  <li>Send battery status to your phone over Wi-Fi or MQTT.</li>
+  <li>Pair the charger with a small solar panel for an off-grid sensor node.</li>
+  <li>Add a buzzer or LED alert for low battery.</li>
+  <li>Add a battery temperature sensor and pause charging when the pack is too hot or too cold.</li>
+</ul>
+
+<h3>Recommended Tools</h3>
+
+<ul>
+  <li>Digital multimeter</li>
+  <li>Soldering iron and solder</li>
+  <li>Wire strippers and flush cutters</li>
+  <li>Breadboard and jumper wires</li>
+  <li>Fire-resistant bag or container for charging lithium batteries</li>
+  <li>USB cable that carries data</li>
+</ul>
+
+<p class="warning"><strong>Final reminder:</strong> Verify every voltage with a multimeter and test with a safe load, such as a small resistor or a low-cost LED, before you connect any expensive hardware. Confirm battery polarity and the 5.0V boost output first.</p>
+
 </body>
 </html>
