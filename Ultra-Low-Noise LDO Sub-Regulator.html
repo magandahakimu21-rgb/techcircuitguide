@@ -1,0 +1,882 @@
+---
+title: "Ultra-Low-Noise LDO Sub-Regulator: Build a Clean 3.3V Rail"
+description: "Build an ultra-low-noise LDO sub-regulator with an LT3042 module, ESP32 and ADS1115. Learn PSRR, wiring, load tests and how to check noise."
+author: "Hakimu Maganda"
+category: "Power Electronics"
+keywords:
+  - ultra low noise LDO
+  - LT3042 module tutorial
+  - low noise power supply for ADC
+  - LDO post regulator after buck converter
+  - clean 3.3V analog rail
+  - LDO vs switching regulator noise
+  - ESP32 LDO enable and power good monitor
+  - LDO load regulation test
+  - PSRR explained for beginners
+  - how to measure power supply noise
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Build an ultra-low-noise LDO sub-regulator with an LT3042 module, ESP32 and ADS1115. Learn PSRR, wiring, load tests and how to check noise.">
+<meta name="author" content="Hakimu Maganda">
+<title>Ultra-Low-Noise LDO Sub-Regulator: Build a Clean 3.3V Rail</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --text: #1b1f24;
+    --muted: #55606d;
+    --border: #c9d1d9;
+    --head: #eef2f6;
+    --code-bg: #f4f6f8;
+    --warn-bg: #fff4e5;
+    --warn-border: #d97706;
+    --ok-bg: #e8f6ee;
+    --ok-border: #1f8a4c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161b;
+      --text: #e6eaee;
+      --muted: #a3adb8;
+      --border: #333c46;
+      --head: #1c232b;
+      --code-bg: #1a2027;
+      --warn-bg: #3a2a12;
+      --warn-border: #f59e0b;
+      --ok-bg: #13301f;
+      --ok-border: #34d399;
+    }
+  }
+  body {
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+    max-width: 62rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.65;
+  }
+  h1 { font-size: 2rem; line-height: 1.25; margin-bottom: 0.4rem; }
+  h2 { font-size: 1.5rem; margin-top: 2.5rem; border-bottom: 2px solid var(--border); padding-bottom: 0.3rem; }
+  h3 { font-size: 1.2rem; margin-top: 1.8rem; }
+  p, li { font-size: 1.02rem; }
+  .byline { color: var(--muted); }
+  .warning {
+    background: var(--warn-bg);
+    border-left: 5px solid var(--warn-border);
+    padding: 0.8rem 1rem;
+    border-radius: 4px;
+  }
+  .result {
+    background: var(--ok-bg);
+    border-left: 5px solid var(--ok-border);
+    padding: 0.8rem 1rem;
+    border-radius: 4px;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; display: block; overflow-x: auto; }
+  th, td { border: 1px solid var(--border); padding: 0.5rem 0.7rem; text-align: left; vertical-align: top; }
+  th { background: var(--head); }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.9rem;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+
+<h1>Ultra-Low-Noise LDO Sub-Regulator: Build a Clean 3.3V Rail for Sensitive Analog Circuits</h1>
+
+<p class="byline">By Hakimu Maganda | Category: Power Electronics</p>
+
+<h2>Why Your Analog Circuit Needs a Quiet Power Rail</h2>
+
+<p>Your sensor readings wander, your ADC (analog-to-digital converter) output is noisy, or your audio preamp hisses, and the code looks fine. Very often the cause is the power rail. A USB supply or a buck converter (a switching regulator) is efficient, but it leaves electrical ripple and spikes on its output. Sensitive analog parts treat that ripple as signal.</p>
+
+<p>The fix is an <strong>ultra-low-noise LDO sub-regulator</strong>. An LDO (low-dropout linear regulator) is a regulator that works with a small gap between its input and output voltage. A sub-regulator, also called a post-regulator, sits after a noisy first stage and cleans its output. The first stage does the heavy, efficient work. The LDO then gives your sensitive circuit a calm rail. This is the standard way to get a <strong>clean 3.3V analog rail</strong> from a noisy source, and it is a common <strong>LDO post-regulator after a buck converter</strong> design.</p>
+
+<p>In this guide you will use a module built around the LT3042, an ultra-low-noise LDO from Analog Devices. You will add an ESP32 that controls the regulator's enable pin, reads its power-good signal, switches a test load, and uses an ADS1115 16-bit ADC to check the output voltage and how well it holds up under load.</p>
+
+<p class="warning"><strong>Warning (what this build can and cannot measure):</strong> The ADS1115 checks DC accuracy, power-good and load regulation. It cannot measure microvolt-level noise. Noise needs an oscilloscope or a low-noise measurement setup. The section called "How to Check Noise" explains the options and their limits.</p>
+
+<h2>Quick Summary</h2>
+
+<ul>
+  <li><strong>What you will build:</strong> A clean 3.3V sub-regulator stage with an ESP32 monitor that reports output voltage, power-good status and load regulation over the Serial Monitor.</li>
+  <li><strong>Difficulty:</strong> Intermediate.</li>
+  <li><strong>Estimated build time:</strong> About 2 to 3 hours, plus extra time for calibration and noise checks.</li>
+  <li><strong>Skills needed:</strong> Breadboard wiring, basic soldering, uploading an Arduino sketch, and using a multimeter.</li>
+</ul>
+
+<h2>Key Terms in Plain Language</h2>
+
+<ul>
+  <li><strong>Pre-regulator:</strong> The first power stage, such as a USB supply or buck converter. It is efficient but noisy.</li>
+  <li><strong>Sub-regulator (post-regulator):</strong> A second regulator that cleans the pre-regulator's output.</li>
+  <li><strong>Dropout:</strong> The minimum gap between input and output voltage that an LDO needs to regulate.</li>
+  <li><strong>PSRR (power-supply rejection ratio):</strong> How strongly the regulator blocks ripple on its input from reaching its output. Higher is better, and it changes with frequency.</li>
+  <li><strong>Output noise:</strong> Random voltage the regulator itself adds to its output, usually given in microvolts RMS over a stated frequency range.</li>
+  <li><strong>Load regulation:</strong> How much the output voltage sags when the load current increases.</li>
+  <li><strong>EN pin (enable):</strong> A pin that turns the regulator on or off.</li>
+  <li><strong>PG pin (power good):</strong> A status pin that tells you whether the output is in range.</li>
+  <li><strong>Open-drain output:</strong> A pin that can only pull a signal down. It needs a pull-up resistor (a resistor to a supply) to produce a HIGH level.</li>
+</ul>
+
+<h2>How This Design Works</h2>
+
+<ul>
+  <li><strong>Pre-regulator:</strong> The 5V pin of the ESP32 board (USB power) acts as the noisy source. You can later swap it for a buck converter.</li>
+  <li><strong>Sub-regulator:</strong> The LDO module turns that 5V into a clean 3.3V. On the LT3042 chip, the output voltage is set by a single resistor, so check that your module is set to 3.3V before connecting anything to it.</li>
+  <li><strong>Monitor:</strong> The ESP32 reads the output through an ADS1115 and runs a controlled load step using a MOSFET switch and a resistor.</li>
+</ul>
+
+<p>Heat is easy to estimate. An LDO turns the voltage difference between input and output into heat. Multiply that voltage difference by the load current to get the power in watts. For example, 5V in, 3.3V out and 0.1A of load gives 1.7V times 0.1A, which is 0.17W.</p>
+
+<p class="warning"><strong>Warning (module limits):</strong> The chip's datasheet lists its own input range and current rating, but your module may be limited to lower values by its other parts. Read your module's documentation and silkscreen. Do not assume the chip's limits apply to the module.</p>
+
+<h2>Bill of Materials (BOM)</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Quantity</th>
+      <th>Key Specification</th>
+      <th>Notes</th>
+      <th>Where to Buy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>LT3042-based ultra-low-noise LDO module or evaluation board, set to 3.3V</td>
+      <td>1</td>
+      <td>Breaks out VIN, VOUT and GND. EN and PG pads are strongly recommended.</td>
+      <td>Pad names, output setting, input limit, capacitors and EN/PG pull-ups differ by seller. Verify against your module's documentation. Other ultra-low-noise LDOs work in principle, but pin names and setting formulas differ.</td>
+      <td>Analog Devices evaluation boards through electronics distributors, Alibaba, AliExpress</td>
+    </tr>
+    <tr>
+      <td>ESP32 DevKit board</td>
+      <td>1</td>
+      <td>3.3V logic, USB powered</td>
+      <td>Confirm its 5V (VIN) pin carries USB 5V on your board.</td>
+      <td>Alibaba, AliExpress, local electronics shops</td>
+    </tr>
+    <tr>
+      <td>ADS1115 16-bit ADC module</td>
+      <td>1</td>
+      <td>I2C, address set by the ADDR pin</td>
+      <td>Powered from the ESP32 3V3 pin in this build. Check whether the module already has I2C pull-up resistors.</td>
+      <td>Alibaba, AliExpress, local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Resistor 33 ohm, 1W (test load)</td>
+      <td>1</td>
+      <td>Draws about 100mA at 3.3V</td>
+      <td>It dissipates about 0.33W, so use a 1W part. Change R_LOAD_OHMS in the code if you use another value.</td>
+      <td>Local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Logic-level N-channel MOSFET (for example BSS138 or similar)</td>
+      <td>1</td>
+      <td>Must switch on fully with 3.3V at the gate</td>
+      <td>Pin order differs between packages. Check the datasheet for gate, drain and source before wiring.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Resistor 100 ohm</td>
+      <td>1</td>
+      <td>1/4W</td>
+      <td>Gate series resistor.</td>
+      <td>Local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Resistor 10k ohm</td>
+      <td>2</td>
+      <td>1/4W</td>
+      <td>One pulls the MOSFET gate to ground. One is the pull-up for the PG signal.</td>
+      <td>Local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Resistor 100k ohm</td>
+      <td>1</td>
+      <td>1/4W</td>
+      <td>Only needed if your module has no pull-up on EN (see wiring notes).</td>
+      <td>Local electronics shops</td>
+    </tr>
+    <tr>
+      <td>Small-signal diode (BAT54, 1N4148 or similar)</td>
+      <td>1</td>
+      <td>Low forward voltage preferred</td>
+      <td>Protects the ESP32 pin from the PG pad.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Breadboard and jumper wires</td>
+      <td>1 set</td>
+      <td>Standard</td>
+      <td>Fine for the monitor. For serious noise checks, use short soldered wiring.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Optional: buck converter module</td>
+      <td>1</td>
+      <td>Adjustable output</td>
+      <td>Use it as a deliberately noisy source to compare with and without the LDO.</td>
+      <td>Alibaba, AliExpress, local electronics shops</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Hardware Wiring Table</h2>
+
+<p>Pad names vary between sellers and board revisions. Match each connection by the labels printed on your own LDO module, and verify unclear pads against its documentation before applying power.</p>
+
+<h3>Power Connections</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>From Board and Pin</th>
+      <th>To Component and Pin</th>
+      <th>Function</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>ESP32 5V (VIN) pin</td>
+      <td>LDO module VIN</td>
+      <td>Noisy 5V input to the sub-regulator</td>
+    </tr>
+    <tr>
+      <td>ESP32 GND</td>
+      <td>LDO module GND</td>
+      <td>Common ground</td>
+    </tr>
+    <tr>
+      <td>ESP32 3V3 pin</td>
+      <td>ADS1115 VDD, and the PG pull-up resistor R3</td>
+      <td>3.3V for the ADC and the status signal</td>
+    </tr>
+    <tr>
+      <td>ESP32 GND</td>
+      <td>ADS1115 GND and ADS1115 ADDR</td>
+      <td>Ground. ADDR to GND selects address 0x48 on most modules.</td>
+    </tr>
+    <tr>
+      <td>LDO module VOUT</td>
+      <td>Test load resistor RL (33 ohm), one end</td>
+      <td>Clean rail feeds the test load</td>
+    </tr>
+    <tr>
+      <td>Test load resistor RL, other end</td>
+      <td>MOSFET drain</td>
+      <td>Load path</td>
+    </tr>
+    <tr>
+      <td>MOSFET source</td>
+      <td>GND</td>
+      <td>Load return</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Signal Connections</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>From Board and Pin</th>
+      <th>To Component and Pin</th>
+      <th>Function</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>LDO module VOUT</td>
+      <td>ADS1115 A0</td>
+      <td>Measures the output voltage</td>
+    </tr>
+    <tr>
+      <td>ESP32 GPIO26</td>
+      <td>R1 (100 ohm), then MOSFET gate</td>
+      <td>Switches the test load on and off</td>
+    </tr>
+    <tr>
+      <td>MOSFET gate</td>
+      <td>R2 (10k) to GND</td>
+      <td>Keeps the load off when the ESP32 is not driving the gate</td>
+    </tr>
+    <tr>
+      <td>ESP32 GPIO25</td>
+      <td>LDO module EN pad</td>
+      <td>Enable control, used open-drain style (input = on, output LOW = off)</td>
+    </tr>
+    <tr>
+      <td>LDO module EN pad</td>
+      <td>R4 (100k) to LDO VIN, only if the module has no EN pull-up</td>
+      <td>Holds the LDO on when the ESP32 releases the pin</td>
+    </tr>
+    <tr>
+      <td>LDO module PG pad</td>
+      <td>Diode D1 cathode (striped end)</td>
+      <td>Power-good output, isolated by the diode</td>
+    </tr>
+    <tr>
+      <td>Diode D1 anode</td>
+      <td>ESP32 GPIO32, and R3 (10k) to ESP32 3V3</td>
+      <td>Reads HIGH when the output is good (confirm polarity for your module)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Communication Connections (I2C)</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>From Board and Pin</th>
+      <th>To Component and Pin</th>
+      <th>Function</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>ESP32 GPIO21</td>
+      <td>ADS1115 SDA</td>
+      <td>I2C data line</td>
+    </tr>
+    <tr>
+      <td>ESP32 GPIO22</td>
+      <td>ADS1115 SCL</td>
+      <td>I2C clock line</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Why the EN pin is used open-drain style:</strong> Modules differ in how they pull EN up, and some pull it up to the input voltage rather than 3.3V. Driving a 3.3V pin HIGH against a higher pull-up is not good practice. Instead, the sketch never drives EN high. It either releases the pin (input mode) so the pull-up turns the regulator on, or pulls it LOW to turn it off. This is safe whichever pull-up your module uses.</p>
+
+<p><strong>Why the PG pin uses a diode:</strong> PG is an open-drain pin, and your module may pull it up to the input voltage. A diode plus a pull-up to 3.3V stops any higher voltage from reaching the ESP32. When PG is released, the 10k resistor pulls the ESP32 pin to 3.3V. When PG pulls low, the ESP32 pin goes low through the diode.</p>
+
+<p class="warning"><strong>Warning (GPIO and ADC limits):</strong> ESP32 GPIO pins accept 3.3V at most. The ADS1115 here runs from 3.3V, so its input must stay within about 0.3V of its supply. Keep the LDO output at 3.3V for this build. If you set the module to a higher voltage, do not connect it to the ADS1115 or any ESP32 pin without a divider and a check of the datasheet limits.</p>
+
+<p class="warning"><strong>Warning (polarity):</strong> Check VIN and GND polarity on the module before connecting power. Do not assume a generic module has reverse-polarity protection.</p>
+
+<h3>Module Settings to Verify</h3>
+
+<p>These items depend on your seller and board revision. Do not assume any default.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Setting</th>
+      <th>Recommended Target</th>
+      <th>What to Verify</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Output voltage</td>
+      <td>3.3V</td>
+      <td>Measure VOUT with a multimeter before connecting the ADS1115 or any load. Check how the module sets it (the chip uses a resistor on its SET pin).</td>
+    </tr>
+    <tr>
+      <td>Input voltage limit</td>
+      <td>5V from USB</td>
+      <td>The maximum input rating of your module, not only of the chip.</td>
+    </tr>
+    <tr>
+      <td>EN pin default</td>
+      <td>Pulled up so the LDO is on by default</td>
+      <td>Measure EN to GND with power applied and nothing connected to EN. If it is tied directly to VIN, set USE_EN_CONTROL to false in the sketch.</td>
+    </tr>
+    <tr>
+      <td>PG pin behaviour</td>
+      <td>HIGH when good, LOW when not good (after the diode and pull-up)</td>
+      <td>Check polarity in your module's documentation. If it is reversed, set PG_HIGH_MEANS_GOOD to false.</td>
+    </tr>
+    <tr>
+      <td>Capacitors on SET and output</td>
+      <td>As fitted by the module maker</td>
+      <td>Do not change them unless the documentation says so. Avoid electrolytic types on the SET pin, since they add low-frequency noise.</td>
+    </tr>
+    <tr>
+      <td>Current limit</td>
+      <td>Above your test load current</td>
+      <td>Check whether the module has a current-limit setting and what it is.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Schematic Diagram</h2>
+
+<p>Diagram 1 shows the power chain and where the sub-regulator sits.</p>
+
+<pre>
+  NOISY SOURCE                SUB-REGULATOR                 CLEAN 3.3V RAIL
+  (USB 5V from ESP32 board)   (LT3042-based module)
+
+  +---------------+  VIN     +------------------+  VOUT    +-----------------------+
+  | ESP32 5V pin  |---------&gt;| Ultra-low-noise  |---------&gt;| To sensitive analog   |
+  | (USB 5V)      |          | LDO              |    |     | circuits (ADC, sensor,|
+  +---------------+          |  EN  PG          |    |     | oscillator, preamp)   |
+                             +------------------+    |     +-----------------------+
+                                                     |
+                                                     +----&gt; ADS1115 A0 (measurement)
+                                                     +----&gt; Test load RL, then MOSFET to GND
+
+  All grounds are tied together (ESP32 GND = LDO GND = ADS1115 GND = MOSFET source).
+</pre>
+
+<p>Diagram 2 shows the control and measurement circuit.</p>
+
+<pre>
+  ESP32 3V3 ----------------------------------------&gt; ADS1115 VDD
+  ESP32 GND ----------------------------------------&gt; ADS1115 GND and ADDR
+  ESP32 GPIO21 ------------------------------------&gt; ADS1115 SDA
+  ESP32 GPIO22 ------------------------------------&gt; ADS1115 SCL
+  LDO VOUT ----------------------------------------&gt; ADS1115 A0
+
+
+  Test load switch:
+
+  LDO VOUT ---[RL 33 ohm, 1W]---+--- MOSFET drain
+                                       MOSFET source --- GND
+  ESP32 GPIO26 ---[R1 100 ohm]---+--- MOSFET gate
+                                 |
+                                 +---[R2 10k]--- GND
+
+
+  LDO enable (open-drain style):
+
+  ESP32 GPIO25 ----------------------------------&gt; LDO EN pad
+  LDO VIN ---[R4 100k]---------------------------&gt; LDO EN pad   (only if the module has no EN pull-up)
+
+
+  Power-good signal:
+
+  ESP32 3V3 ---[R3 10k]---+------------------------&gt; ESP32 GPIO32
+                          |
+                          +----|&gt;|---- LDO PG pad
+                          (D1: anode toward the ESP32, striped end toward the LDO)
+</pre>
+
+<p><strong>Board revision note:</strong> If your module has different pad names, extra jumpers, a sense pin (some modules break out a separate output-sense pad), or a different input connector, keep the same logic: VIN from the noisy source, VOUT to the load and ADC, status pads through the diode, and a common ground. If your module has a remote sense pad, follow its documentation for where to connect it. Verify unclear pads against the silkscreen or datasheet before applying power.</p>
+
+<h2>Code (Arduino C++ for ESP32)</h2>
+
+<p><strong>Board package:</strong> esp32 by Espressif Systems. In the Arduino IDE, select the board called ESP32 Dev Module.</p>
+<p><strong>Library (install from Library Manager):</strong> Adafruit ADS1X15. Install Adafruit BusIO as well if the IDE asks for it.</p>
+<p>Lines that start with the number symbol, such as include lines, are normal C++ commands, not formatting.</p>
+<p>After uploading, open the Serial Monitor at 115200 baud and send single letters: r for a report, t for a load-step test, l to toggle the test load, e to toggle the LDO enable, and h for help. Set the monitor's line ending to "No line ending" or "Newline".</p>
+
+<pre><code>/*
+  Ultra-Low-Noise LDO Sub-Regulator: Supervisor and Load-Step Tester
+  Tech Circuit Guide
+  Author: Hakimu Maganda
+  Hardware: ESP32 + LT3042-based LDO module + ADS1115 ADC + MOSFET test load
+
+  What it does:
+  - Reads the LDO output voltage with a 16-bit ADC and reports mean, min and max
+  - Reads the power-good signal
+  - Enables or disables the LDO through its EN pin (open-drain style)
+  - Switches a test load and reports how much the output sags (load regulation)
+
+  Important: the ADS1115 checks DC accuracy and regulation only. It cannot
+  measure microvolt-level noise. Use an oscilloscope or low-noise setup for that.
+*/
+
+#include &lt;Arduino.h&gt;
+#include &lt;Wire.h&gt;
+#include &lt;Adafruit_ADS1X15.h&gt;
+
+// ---------------- Pin settings (change here if you wire differently) ----------------
+const uint8_t I2C_SDA_PIN   = 21;   // ADS1115 SDA
+const uint8_t I2C_SCL_PIN   = 22;   // ADS1115 SCL
+const uint8_t PIN_LDO_EN    = 25;   // LDO EN pad (open-drain style control)
+const uint8_t PIN_LOAD_GATE = 26;   // MOSFET gate (via 100 ohm)
+const uint8_t PIN_PG        = 32;   // LDO PG via diode, with 10k pull-up to 3V3
+
+// ---------------- ADC settings ----------------
+const uint8_t ADS_ADDRESS = 0x48;   // ADDR pin to GND. Check your module if the ADC is not found.
+const uint8_t ADS_CHANNEL = 0;      // A0
+
+// ---------------- Regulator settings ----------------
+const float TARGET_VOUT_V          = 3.30f;  // Expected output voltage
+const float VOUT_TOLERANCE_PERCENT = 3.0f;   // Allowed error before reporting OUT OF RANGE
+const float VOUT_CAL               = 1.000f; // Calibration: multimeter volts / reported volts
+const float R_LOAD_OHMS            = 33.0f;  // Test load resistor value
+
+// ---------------- Feature switches ----------------
+const bool USE_EN_CONTROL      = true;   // Set false if your module has EN tied to VIN
+const bool USE_PG_PIN          = true;   // Set false if you did not wire PG
+const bool PG_HIGH_MEANS_GOOD  = true;   // Set false if your PG signal polarity is reversed
+
+// ---------------- Timing and averaging ----------------
+const uint16_t SAMPLES_PER_READING = 32;    // Readings averaged each time
+const uint16_t SETTLE_MS           = 300;   // Wait after switching the load
+const uint32_t REPORT_INTERVAL_MS  = 1000;  // Automatic report interval
+
+// ---------------- Globals ----------------
+Adafruit_ADS1115 ads;
+bool ldoEnabled = true;
+bool loadOn     = false;
+unsigned long lastReport = 0;
+
+struct Reading {
+  float meanV;
+  float minV;
+  float maxV;
+};
+
+// ---------------- Read the output voltage (averaged) ----------------
+Reading readVout(uint16_t samples) {
+  float sum = 0.0f;
+  float mn  = 1000.0f;
+  float mx  = -1000.0f;
+
+  for (uint16_t i = 0; i &lt; samples; i++) {
+    int16_t counts = ads.readADC_SingleEnded(ADS_CHANNEL);
+    float v = ads.computeVolts(counts) * VOUT_CAL;
+    sum += v;
+    if (v &lt; mn) mn = v;
+    if (v &gt; mx) mx = v;
+  }
+
+  Reading r;
+  r.meanV = sum / (float)samples;
+  r.minV  = mn;
+  r.maxV  = mx;
+  return r;
+}
+
+// ---------------- Power-good ----------------
+bool powerGood() {
+  if (!USE_PG_PIN) return true;
+  bool levelHigh = (digitalRead(PIN_PG) == HIGH);
+  return PG_HIGH_MEANS_GOOD ? levelHigh : !levelHigh;
+}
+
+// ---------------- Test load control ----------------
+void setLoad(bool on) {
+  loadOn = on;
+  digitalWrite(PIN_LOAD_GATE, on ? HIGH : LOW);
+}
+
+// ---------------- LDO enable control ----------------
+// Open-drain style: never drive EN high.
+//   Enabled  = pin released (input), the pull-up turns the LDO on
+//   Disabled = pin driven LOW
+void setLdoEnabled(bool enable) {
+  if (!USE_EN_CONTROL) {
+    Serial.println("EN control is switched off in the settings (USE_EN_CONTROL = false).");
+    return;
+  }
+  if (enable) {
+    pinMode(PIN_LDO_EN, INPUT);
+    ldoEnabled = true;
+    Serial.println("LDO enabled (EN released).");
+  } else {
+    setLoad(false);
+    digitalWrite(PIN_LDO_EN, LOW);
+    pinMode(PIN_LDO_EN, OUTPUT);
+    ldoEnabled = false;
+    Serial.println("LDO disabled (EN pulled LOW).");
+  }
+}
+
+// ---------------- Print a status report ----------------
+void printReport() {
+  bool pg = powerGood();
+
+  if (!ldoEnabled) {
+    Serial.printf("LDO DISABLED | PG=%s | Load=%s\n",
+                  pg ? "GOOD" : "NOT GOOD", loadOn ? "ON" : "OFF");
+    return;
+  }
+
+  Reading r = readVout(SAMPLES_PER_READING);
+  float errPct = fabsf(r.meanV - TARGET_VOUT_V) / TARGET_VOUT_V * 100.0f;
+  const char* regState = (errPct &lt;= VOUT_TOLERANCE_PERCENT) ? "IN RANGE" : "OUT OF RANGE";
+
+  // The spread below includes ADC noise, so it is not the LDO's own noise.
+  Serial.printf("Vout mean=%.4fV min=%.4fV max=%.4fV spread=%.2fmV | PG=%s | Load=%s | %s\n",
+                r.meanV, r.minV, r.maxV, (r.maxV - r.minV) * 1000.0f,
+                pg ? "GOOD" : "NOT GOOD", loadOn ? "ON" : "OFF", regState);
+}
+
+// ---------------- Load-step test ----------------
+void runLoadStep() {
+  if (!ldoEnabled) {
+    Serial.println("Enable the LDO first (send e).");
+    return;
+  }
+
+  Serial.println("Load-step test running...");
+
+  setLoad(false);
+  delay(SETTLE_MS);
+  Reading unloaded = readVout(SAMPLES_PER_READING);
+
+  setLoad(true);
+  delay(SETTLE_MS);
+  Reading loaded = readVout(SAMPLES_PER_READING);
+
+  setLoad(false);
+
+  float dropMv   = (unloaded.meanV - loaded.meanV) * 1000.0f;
+  float loadA    = loaded.meanV / R_LOAD_OHMS;
+  float routMohm = (loadA &gt; 0.0f)
+                   ? ((unloaded.meanV - loaded.meanV) / loadA) * 1000.0f
+                   : 0.0f;
+
+  Serial.printf("Unloaded: %.4fV | Loaded: %.4fV | Load current about %.1fmA\n",
+                unloaded.meanV, loaded.meanV, loadA * 1000.0f);
+  Serial.printf("Output change: %.2fmV | Apparent output resistance: %.1f milliohm\n",
+                dropMv, routMohm);
+  Serial.println("Note: the result includes wiring resistance and ADC noise.");
+}
+
+// ---------------- Help text ----------------
+void printHelp() {
+  Serial.println("Commands: r = report, t = load-step test, l = toggle load, e = toggle LDO enable, h = help");
+}
+
+// ---------------- Serial commands ----------------
+void handleSerial() {
+  while (Serial.available() &gt; 0) {
+    char c = (char)Serial.read();
+    switch (c) {
+      case 'r': printReport();            break;
+      case 't': runLoadStep();            break;
+      case 'l':
+        if (ldoEnabled) {
+          setLoad(!loadOn);
+          Serial.println(loadOn ? "Test load ON" : "Test load OFF");
+        } else {
+          Serial.println("Enable the LDO first (send e).");
+        }
+        break;
+      case 'e': setLdoEnabled(!ldoEnabled); break;
+      case 'h': printHelp();              break;
+      default: break;                      // Ignore line endings and other characters
+    }
+  }
+}
+
+// ---------------- Setup ----------------
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+
+  pinMode(PIN_LOAD_GATE, OUTPUT);
+  digitalWrite(PIN_LOAD_GATE, LOW);   // Load off at start
+
+  pinMode(PIN_PG, INPUT);             // Uses the external 10k pull-up to 3V3
+
+  if (USE_EN_CONTROL) {
+    pinMode(PIN_LDO_EN, INPUT);       // Released: the pull-up keeps the LDO on
+  }
+
+  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+
+  if (!ads.begin(ADS_ADDRESS, &amp;Wire)) {
+    Serial.println("ERROR: ADS1115 not found. Check wiring, ADDR pin and I2C pull-ups.");
+    while (true) { delay(1000); }
+  }
+
+  ads.setGain(GAIN_ONE);                       // Full scale +/-4.096V
+  ads.setDataRate(RATE_ADS1115_128SPS);
+
+  Serial.println("Ultra-low-noise LDO monitor ready.");
+  printHelp();
+}
+
+// ---------------- Main loop ----------------
+void loop() {
+  handleSerial();
+
+  if (millis() - lastReport &gt;= REPORT_INTERVAL_MS) {
+    lastReport = millis();
+    printReport();
+  }
+}
+</code></pre>
+
+<h2>Step-by-Step Guide</h2>
+
+<h3>Step 1: Read Your Module's Documentation</h3>
+<ul>
+  <li>Find the chip marking and the pad labels for VIN, VOUT, GND, EN and PG.</li>
+  <li>Note the output voltage setting, the input voltage limit and whether EN and PG already have pull-up resistors.</li>
+  <li>Check whether your module has an extra sense pad for the output.</li>
+</ul>
+
+<h3>Step 2: Bench-Test the Module Alone</h3>
+<ul>
+  <li>With nothing else connected, power the module from a known 5V source.</li>
+  <li>Measure VOUT to GND with a multimeter. It should read your target, 3.3V.</li>
+  <li>Measure EN to GND. If it is not pulled up by the module, fit R4 (100k) from EN to VIN.</li>
+  <li>Measure PG to GND and note whether it reads HIGH or LOW when the output is good.</li>
+</ul>
+
+<p class="warning"><strong>Warning (output voltage):</strong> Do not connect the ADS1115 or the load until VOUT is confirmed at 3.3V. A wrong setting resistor gives a wrong output voltage, which can damage the parts you connect.</p>
+
+<h3>Step 3: Build the Test Load Switch</h3>
+<ul>
+  <li>Check the MOSFET datasheet for its gate, drain and source pins.</li>
+  <li>Wire VOUT, then the 33 ohm resistor, then the MOSFET drain. Connect the source to GND.</li>
+  <li>Wire the 100 ohm resistor from GPIO26 to the gate, and the 10k resistor from the gate to GND.</li>
+</ul>
+
+<h3>Step 4: Wire the ADC and Signals</h3>
+<ul>
+  <li>Connect the ADS1115 to 3V3, GND and ADDR (to GND), then SDA to GPIO21 and SCL to GPIO22.</li>
+  <li>Connect VOUT to ADS1115 A0 with a short wire.</li>
+  <li>Fit diode D1 with its striped end toward the PG pad, then connect its other end to GPIO32 and to R3 (10k) going to 3V3.</li>
+  <li>Connect GPIO25 to the EN pad.</li>
+  <li>Join all grounds. Check the diode direction twice.</li>
+</ul>
+
+<h3>Step 5: Power Up Safely</h3>
+<ul>
+  <li>Connect the LDO VIN to the ESP32 5V pin, then plug the ESP32 into USB.</li>
+  <li>Check VOUT with the multimeter again. It must still read 3.3V.</li>
+  <li>If anything gets hot or the voltage is wrong, unplug USB and recheck the wiring.</li>
+</ul>
+
+<h3>Step 6: Upload the Code</h3>
+<ul>
+  <li>Install the board package and the Adafruit ADS1X15 library.</li>
+  <li>Select ESP32 Dev Module and the correct port, then click Upload.</li>
+  <li>If the upload stalls at the message "Connecting", hold the BOOT button until it starts.</li>
+  <li>Open the Serial Monitor at 115200 baud.</li>
+</ul>
+
+<h3>Step 7: Calibrate</h3>
+<ul>
+  <li>Compare the reported Vout mean with your multimeter reading at VOUT.</li>
+  <li>Divide the multimeter value by the reported value and enter that number as VOUT_CAL near the top of the sketch.</li>
+  <li>Upload again and confirm the readings now agree.</li>
+</ul>
+
+<h3>Step 8: Test the Features</h3>
+<ul>
+  <li>Send r to get a report. Confirm PG shows GOOD and the output is IN RANGE.</li>
+  <li>Send t to run the load-step test and read the output change.</li>
+  <li>Send e to disable the LDO. VOUT should fall and PG should change state. Send e again to turn it back on.</li>
+  <li>If PG shows the opposite of what you expect, set PG_HIGH_MEANS_GOOD to false and upload again.</li>
+</ul>
+
+<p class="result"><strong>Expected Result:</strong> The report shows the output close to 3.3V and within your tolerance, PG reads GOOD, and the load-step test shows a small, repeatable change in output voltage that depends on your module and wiring. Disabling the LDO drops the output and changes the PG state, and re-enabling restores both.</p>
+
+<h2>How to Check Noise</h2>
+
+<p>The ADS1115 cannot see microvolt-level noise, because its own measurement noise is larger. For the noise performance that makes this kind of LDO worth using, you need other tools. The manufacturer's datasheet quotes noise for its own test conditions, and your real result depends on layout, capacitors, wiring and how you measure.</p>
+
+<ul>
+  <li><strong>Oscilloscope check:</strong> Use AC coupling, the lowest volts-per-division setting, and the scope's bandwidth limit if it has one. Use a very short ground connection instead of the long clip lead, or a spring ground tip. Many scopes have a noise floor higher than a good LDO's output noise, so you may see only the scope's own noise.</li>
+  <li><strong>Always measure the scope itself first:</strong> Short the probe tip to its ground and note what you see. If the LDO output looks no better than that, the scope is the limit.</li>
+  <li><strong>Before and after comparison:</strong> Measure the input rail and the LDO output with the same settings. A switching pre-regulator's ripple is easy to see on the input and should be much smaller on the output.</li>
+  <li><strong>Better methods:</strong> A low-noise preamplifier feeding an audio interface or a spectrum analyzer shows the noise over frequency. Run the setup from batteries to avoid adding mains noise.</li>
+</ul>
+
+<h2>Troubleshooting and FAQs</h2>
+
+<h3>Wiring Faults</h3>
+
+<p><strong>VOUT reads 0V. What should I check?</strong></p>
+<p>Check VIN polarity and voltage, then check the EN pin. If EN is being held low (by your wiring, by GPIO25 set as an output, or by a missing pull-up), the regulator stays off. Send e in the Serial Monitor, or disconnect GPIO25 to test.</p>
+
+<p><strong>VOUT is the wrong voltage.</strong></p>
+<p>The output is set on the module, not by the sketch. Check the setting resistor or jumpers against your module's documentation. Stop and fix this before connecting anything else.</p>
+
+<p><strong>PG is always HIGH or always LOW.</strong></p>
+<p>Check the diode direction, the 10k pull-up to 3V3 and the shared ground. Then check the polarity in your module's documentation and adjust PG_HIGH_MEANS_GOOD in the sketch.</p>
+
+<p><strong>The load step shows a large drop.</strong></p>
+<p>Check wiring and breadboard contact resistance, the input source (a weak USB supply can sag), and whether the load exceeds your module's current limit. The test includes everything between the LDO and the ADC.</p>
+
+<h3>Compile and Upload Errors</h3>
+
+<p><strong>The error says Adafruit_ADS1X15.h: No such file or directory.</strong></p>
+<p>Install the Adafruit ADS1X15 library from the Library Manager, and Adafruit BusIO if the IDE asks for it.</p>
+
+<p><strong>The error says Adafruit_ADS1115 does not name a type.</strong></p>
+<p>An old or different ADS library is installed. Remove other ADS1115 libraries, install the Adafruit ADS1X15 library and compile again.</p>
+
+<p><strong>The upload stops at "Connecting". What now?</strong></p>
+<p>Hold the BOOT button as the upload starts, use a USB cable that carries data (not a charge-only cable), and install the USB driver for your board.</p>
+
+<h3>Debugging Tips</h3>
+
+<ul>
+  <li>If the Serial Monitor says the ADS1115 is not found, run an I2C scanner sketch and check the address. Some modules need external 4.7k pull-ups on SDA and SCL to 3.3V.</li>
+  <li>If readings jump around, check that the ADC input wire is short and that grounds are shared.</li>
+  <li>If the LDO gets hot, calculate the heat: the input-to-output voltage difference times the load current. Reduce the load or the input voltage.</li>
+  <li>Measure with a multimeter first and trust it over the ADC when in doubt.</li>
+</ul>
+
+<h3>Long-Tail Questions</h3>
+
+<p><strong>Why put an LDO after a buck converter?</strong></p>
+<p>A buck converter is efficient but switches rapidly, leaving ripple and spikes on its output. An LDO after it rejects much of that ripple and adds very little noise of its own, so sensitive analog circuits get a calmer supply. You keep the efficiency of the buck stage for the heavy work.</p>
+
+<p><strong>How much input-to-output voltage gap does an LDO need?</strong></p>
+<p>At least its dropout voltage, which depends on the load current. Ripple rejection also tends to be better with more headroom. Check your chip's datasheet and leave a comfortable margin, while remembering that a bigger gap means more heat.</p>
+
+<p><strong>Can I power an ADC reference or sensor from this rail?</strong></p>
+<p>Often yes, and that is a common use. Some ADCs and sensors need a dedicated voltage reference chip rather than a regulated supply. Check the datasheet of the part you want to power for its supply and reference requirements.</p>
+
+<p><strong>Why does my scope show more noise than the datasheet says?</strong></p>
+<p>Probe pickup, a long ground lead, scope noise floor, the breadboard and nearby switching circuits all add noise. Datasheet figures come from controlled test setups. Short the probe to ground to see the measurement floor, and use short, direct connections.</p>
+
+<p><strong>Can I run this from a battery?</strong></p>
+<p>Yes, if the battery voltage stays above the output voltage plus the dropout. As a battery discharges toward the output voltage, the LDO drops out and the output falls. Check your module's input range and the battery's voltage when low.</p>
+
+<p><strong>Can I replace the LT3042 module with another low-noise LDO?</strong></p>
+<p>Yes. The ESP32 monitor, ADC and test load work with any LDO that has an enable and power-good signal. Pin names, output-setting formulas and capacitor needs differ between chips, so follow the new part's documentation.</p>
+
+<p><strong>Should I add extra capacitors to the input or output of the module?</strong></p>
+<p>Not unless the documentation says so. These regulators can be sensitive to the type and placement of capacitors, and extra capacitance can change noise, stability or start-up behaviour. Use ceramic, film or tantalum types where the documentation allows, and avoid electrolytics on the setting pin.</p>
+
+<p><strong>Why use the ESP32 as the noisy pre-regulator?</strong></p>
+<p>It makes the build simple and shows the idea, since a USB-powered digital board is a realistic noisy source. For stronger results, feed the LDO from a quiet pre-regulator such as a well-filtered buck converter.</p>
+
+<h2>Engagement and Next Steps</h2>
+
+<p>You now have a clean 3.3V sub-regulator stage with a monitor that checks its voltage, power-good signal and load behaviour. If this guide helped you, leave a comment with the module and pre-regulator you used, and share a photo of your finished build or your scope capture. Subscribe to Tech Circuit Guide for the next power electronics project.</p>
+
+<h3>Ideas to Upgrade This Project</h3>
+
+<ul>
+  <li>Feed the LDO from a buck converter and compare scope captures with and without it.</li>
+  <li>Power a real analog circuit from the clean rail, such as an ADC front end, microphone preamp or sensor.</li>
+  <li>Add a precision shunt and log current alongside voltage.</li>
+  <li>Build a shielded metal enclosure and compare noise with and without it.</li>
+  <li>Add automatic logging of load-step results over time to watch for drift.</li>
+</ul>
+
+<h3>Recommended Tools</h3>
+
+<ul>
+  <li>Digital multimeter</li>
+  <li>Oscilloscope with a bandwidth limit and a spring ground tip</li>
+  <li>Soldering iron and solder</li>
+  <li>Wire strippers and flush cutters</li>
+  <li>Breadboard and jumper wires</li>
+  <li>Short coaxial probe cable or low-inductance probe ground</li>
+  <li>USB cable that carries data</li>
+</ul>
+
+<p class="warning"><strong>Final reminder:</strong> Verify every voltage with a multimeter and test with a safe load, such as the 33 ohm resistor in this guide, before you connect any expensive hardware. Confirm the module's output voltage and polarity first.</p>
+
+</body>
+</html>
