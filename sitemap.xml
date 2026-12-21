@@ -1,12 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://tech circuitguide.com/</loc>
+    <loc>https://techcircuitguide.com/</loc>
+    <lastmod>2026-12-21</lastmod>
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://techcircuitguide.com/ultra-low-noise-ldo-sub-regulator.html</loc>
+    <lastmod>2026-12-21</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://techcircuitguide.com/esp32-pwm-dimming.html</loc>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://techcircuitguide.com/oled-display.html</loc>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://techcircuitguide.com/usb-c-pd-sink-controller.html</loc>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://techcircuitguide.com/lithium-battery-charger-with-auto-power-path.html</loc>
-    <lastmod>2026-11-06</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <priority>0.8</priority>
   </url>
 </urlset>
