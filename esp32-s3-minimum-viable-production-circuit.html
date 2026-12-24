@@ -1,0 +1,612 @@
+---
+title: "ESP32-S3 Minimum Viable Production Circuit: Schematic and Bring-Up Guide"
+description: "Design a minimum viable ESP32-S3 circuit with power, reset, boot, native USB and UART recovery, plus bring-up firmware and a production checklist."
+author: "Hakimu Maganda"
+category: "ESP32 Hardware Design"
+keywords:
+  - ESP32-S3 minimum circuit
+  - ESP32-S3-WROOM-1 schematic
+  - ESP32-S3 custom PCB
+  - ESP32-S3 reset and boot circuit
+  - ESP32-S3 native USB schematic
+  - ESP32-S3 strapping pins
+  - ESP32-S3 USB-C power supply design
+  - ESP32-S3 bring-up test
+  - ESP32-S3 production checklist
+  - ESP32-S3 download mode
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Design a minimum viable ESP32-S3 circuit with power, reset, boot, native USB and UART recovery, plus bring-up firmware and a production checklist.">
+<meta name="author" content="Hakimu Maganda">
+<title>ESP32-S3 Minimum Viable Production Circuit: Schematic and Bring-Up Guide</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --text: #1b1f24;
+    --muted: #55606d;
+    --border: #c9d1d9;
+    --head: #eef2f6;
+    --code-bg: #f4f6f8;
+    --warn-bg: #fff4e5;
+    --warn-border: #d97706;
+    --ok-bg: #e8f6ee;
+    --ok-border: #1f8a4c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161b;
+      --text: #e6eaee;
+      --muted: #a3adb8;
+      --border: #333c46;
+      --head: #1c232b;
+      --code-bg: #1a2027;
+      --warn-bg: #3a2a12;
+      --warn-border: #f59e0b;
+      --ok-bg: #13301f;
+      --ok-border: #34d399;
+    }
+  }
+  body {
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+    max-width: 62rem;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.65;
+  }
+  h1 { font-size: 2rem; line-height: 1.25; margin-bottom: 0.4rem; }
+  h2 { font-size: 1.5rem; margin-top: 2.5rem; border-bottom: 2px solid var(--border); padding-bottom: 0.3rem; }
+  h3 { font-size: 1.2rem; margin-top: 1.8rem; }
+  p, li { font-size: 1.02rem; }
+  .byline { color: var(--muted); }
+  .warning {
+    background: var(--warn-bg);
+    border-left: 5px solid var(--warn-border);
+    padding: 0.8rem 1rem;
+    border-radius: 4px;
+  }
+  .result {
+    background: var(--ok-bg);
+    border-left: 5px solid var(--ok-border);
+    padding: 0.8rem 1rem;
+    border-radius: 4px;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; display: block; overflow-x: auto; }
+  th, td { border: 1px solid var(--border); padding: 0.5rem 0.7rem; text-align: left; vertical-align: top; }
+  th { background: var(--head); }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.9rem;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+
+<h1>ESP32-S3 Minimum Viable Production Circuit: What You Actually Need on the Board</h1>
+
+<p class="byline">By Hakimu Maganda | Category: ESP32 Hardware Design</p>
+
+<h2>Why Your First Custom ESP32-S3 Board Needs a Plan</h2>
+
+<p>A development board works on day one. Your own board often does not. It never shows up as a USB device, it resets in a loop, it will not enter programming mode, or Wi-Fi works on your desk and fails in the field. Almost every one of these faults comes from a missing or wrong part in the basic circuit around the chip.</p>
+
+<p>This guide gives you the <strong>ESP32-S3 minimum circuit</strong>: the smallest set of parts that makes a board power up reliably, reset cleanly, enter download mode, program over native USB, and recover through a serial header. It is built around an <strong>ESP32-S3-WROOM-1</strong> module, which already contains the chip, flash memory, crystal and antenna, so you do not have to design the radio section. We call it a <strong>minimum viable production circuit</strong> because it also adds the production basics that hobby schematics skip: ESD protection, test points and a bring-up test.</p>
+
+<p>You will also get a bring-up sketch that reports the chip, memory, reset reason and a basic Wi-Fi check, so you can confirm every board you build is healthy.</p>
+
+<h2>Quick Summary</h2>
+
+<ul>
+  <li><strong>What you will build:</strong> A minimal ESP32-S3 board design (schematic and parts list) with USB-C power, native USB programming, reset and boot buttons, a UART recovery header, a status LED and test points, plus a bring-up firmware test.</li>
+  <li><strong>Difficulty:</strong> Advanced. You need to read schematics and solder small surface-mount parts.</li>
+  <li><strong>Estimated build time:</strong> A few hours to review the schematic and draw your board. About 2 to 3 hours to assemble and bring up each board once the parts and board arrive.</li>
+  <li><strong>Skills needed:</strong> Reading schematics, fine-pitch soldering, using a multimeter, and uploading an Arduino sketch.</li>
+</ul>
+
+<p class="warning"><strong>Warning (scope of this guide):</strong> This is a minimum circuit, not a finished product design. Power budget, antenna placement, enclosure, certification and your own peripherals still need checking against the official datasheets for your exact module before you manufacture anything.</p>
+
+<h2>Key Terms in Plain Language</h2>
+
+<ul>
+  <li><strong>Module:</strong> A small pre-built board containing the ESP32-S3 chip, flash memory, crystal and antenna on one part.</li>
+  <li><strong>EN pin:</strong> The enable (reset) pin. When it is LOW the chip is off or held in reset. It must never be left floating.</li>
+  <li><strong>RC delay:</strong> A resistor and capacitor on EN that make the chip wait briefly during power-up so the supply is stable before it starts.</li>
+  <li><strong>Strapping pins:</strong> Pins the chip reads at reset to decide how to boot. Wrong levels on them at reset cause boot problems.</li>
+  <li><strong>Download mode:</strong> The mode where the chip accepts new firmware. On this chip it is selected by holding GPIO0 LOW while the chip resets.</li>
+  <li><strong>Native USB:</strong> The chip's built-in USB port, which can program the chip and act as a serial port without a separate USB-to-serial chip.</li>
+  <li><strong>CC resistors:</strong> Two resistors on a USB-C connector that tell a charger or computer to supply 5V to your device.</li>
+  <li><strong>ESD protection:</strong> A small part that absorbs static electricity zaps before they reach your chip.</li>
+  <li><strong>LDO:</strong> A low-dropout regulator that turns 5V into a steady 3.3V.</li>
+  <li><strong>Bring-up:</strong> The first checks you run on a new board to prove the hardware works.</li>
+</ul>
+
+<h2>What Goes Into a Minimum Viable Production Circuit</h2>
+
+<ul>
+  <li><strong>Power:</strong> USB-C 5V in, a 3.3V regulator, and capacitors close to the module. The chip family is specified for a 3.0V to 3.6V supply.</li>
+  <li><strong>Reset:</strong> A pull-up resistor and capacitor on EN, plus a reset button.</li>
+  <li><strong>Boot:</strong> A pull-up on GPIO0 and a BOOT button to ground to force download mode.</li>
+  <li><strong>USB:</strong> D+ to GPIO20 and D- to GPIO19, with ESD protection and the two 5.1k CC resistors.</li>
+  <li><strong>Recovery:</strong> A UART header on TXD0 and RXD0, so you can still program and read logs if USB firmware ever misbehaves.</li>
+  <li><strong>Status:</strong> One LED on a normal GPIO.</li>
+  <li><strong>Production extras:</strong> Test points on 3V3, GND, EN, GPIO0, TXD0 and RXD0, and a clear antenna area.</li>
+</ul>
+
+<h2>Bill of Materials (BOM)</h2>
+
+<p>Values below are common starting points. Verify each one against the datasheet of the exact part you buy and the datasheet and reference design of your exact module.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Quantity</th>
+      <th>Key Specification</th>
+      <th>Notes</th>
+      <th>Where to Buy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>ESP32-S3-WROOM-1 module (U1)</td>
+      <td>1</td>
+      <td>3.3V module with PCB antenna. Pick the flash and PSRAM size your project needs.</td>
+      <td>The ordering table in the datasheet shows flash and PSRAM options. Some variants use extra pins internally, so a few GPIOs may be unavailable. Note your exact part number.</td>
+      <td>Electronics distributors, Alibaba, AliExpress</td>
+    </tr>
+    <tr>
+      <td>3.3V LDO regulator (U2), for example AP2112K-3.3 or similar</td>
+      <td>1</td>
+      <td>Output current comfortably above the module's stated supply requirement</td>
+      <td>Check the module datasheet for the minimum supply current it asks for, then check the LDO's dropout, heat limits and required capacitor values.</td>
+      <td>Electronics distributors, Alibaba, AliExpress</td>
+    </tr>
+    <tr>
+      <td>USB-C receptacle (J1), 16-pin USB 2.0 type</td>
+      <td>1</td>
+      <td>Breaks out VBUS, GND, D+, D-, CC1 and CC2</td>
+      <td>Pin names and footprints differ between makers. Use the datasheet of the exact part.</td>
+      <td>Electronics distributors, Alibaba, AliExpress</td>
+    </tr>
+    <tr>
+      <td>USB ESD protection array (D1), for example USBLC6-2 type or similar</td>
+      <td>1</td>
+      <td>Low-capacitance, made for USB data lines</td>
+      <td>Check its datasheet for pin order and orientation. Place it close to the connector.</td>
+      <td>Electronics distributors, Alibaba, AliExpress</td>
+    </tr>
+    <tr>
+      <td>Resistor 5.1k ohm (R4, R5)</td>
+      <td>2</td>
+      <td>1 percent preferred</td>
+      <td>One from CC1 to GND and one from CC2 to GND.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Resistor 10k ohm (R1, R2)</td>
+      <td>2</td>
+      <td>Standard</td>
+      <td>R1 pulls EN up. R2 pulls GPIO0 up.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Resistor 1k ohm (R3)</td>
+      <td>1</td>
+      <td>Standard</td>
+      <td>LED current limit. Adjust for your LED colour and brightness.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Ceramic capacitor 10uF (C1, C2, C3)</td>
+      <td>3</td>
+      <td>Rated 10V or higher</td>
+      <td>C1 at the LDO input, C2 at the LDO output, C3 beside the module power pin. Confirm the LDO datasheet's required capacitor type and value.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Ceramic capacitor 100nF (C4)</td>
+      <td>1</td>
+      <td>Rated 10V or higher</td>
+      <td>Place as close as possible to the module's 3V3 pin.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Ceramic capacitor 1uF (C5)</td>
+      <td>1</td>
+      <td>Rated 10V or higher</td>
+      <td>EN delay capacitor.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Tactile push button (SW1, SW2)</td>
+      <td>2</td>
+      <td>Surface-mount, normally open</td>
+      <td>SW1 is RESET (EN to GND). SW2 is BOOT (GPIO0 to GND).</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>LED (D2)</td>
+      <td>1</td>
+      <td>Any colour, standard indicator size</td>
+      <td>Forward voltage depends on colour. Check brightness at 3.3V and adjust R3.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Resettable fuse (F1), optional</td>
+      <td>1</td>
+      <td>Sized to your 5V current budget</td>
+      <td>Protects against shorts on the 5V line. Verify the rating and voltage drop against your load.</td>
+      <td>Electronics distributors, Alibaba</td>
+    </tr>
+    <tr>
+      <td>4-pin 2.54mm header (J2)</td>
+      <td>1</td>
+      <td>GND, TX, RX and one spare pin</td>
+      <td>UART recovery header at 3.3V logic.</td>
+      <td>Local electronics shops, Alibaba</td>
+    </tr>
+    <tr>
+      <td>Test pads or test-point parts (TP1 to TP6)</td>
+      <td>6</td>
+      <td>Small pads or loops</td>
+      <td>3V3, GND, EN, GPIO0, TXD0, RXD0.</td>
+      <td>Part of your PCB design, or electronics distributors</td>
+    </tr>
+    <tr>
+      <td>Custom PCB, or a module adapter board for prototyping</td>
+      <td>1</td>
+      <td>Two layers minimum, with a ground plane under the circuit</td>
+      <td>A bare module does not fit a breadboard. Follow the module datasheet for the antenna area.</td>
+      <td>PCB fabrication services, Alibaba, AliExpress</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Hardware Wiring Table</h2>
+
+<p>Reference designators (U1, J1 and so on) match the BOM. Module pin names such as 3V3, EN, IO0 and TXD0 are printed in the module datasheet. Look up the module's pin numbers in that datasheet and match your footprint to it. Do not guess them.</p>
+
+<h3>Power Connections</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>From Board and Pin</th>
+      <th>To Component and Pin</th>
+      <th>Function</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>J1 VBUS pins (all tied together)</td>
+      <td>F1 (optional fuse), then U2 VIN, with C1 from VIN to GND</td>
+      <td>5V input from USB-C</td>
+    </tr>
+    <tr>
+      <td>U2 VOUT</td>
+      <td>U1 3V3 pin, with C2 at U2 output and C3 and C4 beside the module pin</td>
+      <td>3.3V supply for the module</td>
+    </tr>
+    <tr>
+      <td>U2 enable pin (if it has one)</td>
+      <td>As its datasheet requires, usually to VIN</td>
+      <td>Keeps the regulator on. Verify in the LDO datasheet.</td>
+    </tr>
+    <tr>
+      <td>J1 GND pins (all tied together)</td>
+      <td>Board GND plane</td>
+      <td>Ground return</td>
+    </tr>
+    <tr>
+      <td>U1 GND pins and the module ground pad</td>
+      <td>Board GND plane</td>
+      <td>Module ground. Follow the footprint in the datasheet.</td>
+    </tr>
+    <tr>
+      <td>U2 GND</td>
+      <td>Board GND plane</td>
+      <td>Regulator ground</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Signal Connections</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>From Board and Pin</th>
+      <th>To Component and Pin</th>
+      <th>Function</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>3V3 rail</td>
+      <td>R1 (10k) to the EN node</td>
+      <td>EN pull-up</td>
+    </tr>
+    <tr>
+      <td>EN node</td>
+      <td>C5 (1uF) to GND, SW1 to GND, and U1 EN pin</td>
+      <td>EN delay and RESET button</td>
+    </tr>
+    <tr>
+      <td>3V3 rail</td>
+      <td>R2 (10k) to the IO0 node</td>
+      <td>GPIO0 pull-up, so the chip boots normally</td>
+    </tr>
+    <tr>
+      <td>IO0 node</td>
+      <td>SW2 to GND, and U1 IO0 pin</td>
+      <td>BOOT button. Holding it LOW at reset selects download mode.</td>
+    </tr>
+    <tr>
+      <td>U1 IO2 pin</td>
+      <td>R3 (1k), then D2 anode. D2 cathode to GND.</td>
+      <td>Status LED, ON when the pin is HIGH</td>
+    </tr>
+    <tr>
+      <td>J1 CC1</td>
+      <td>R4 (5.1k) to GND</td>
+      <td>Tells the USB host to supply 5V</td>
+    </tr>
+    <tr>
+      <td>J1 CC2</td>
+      <td>R5 (5.1k) to GND</td>
+      <td>Same function, for the flipped plug orientation</td>
+    </tr>
+    <tr>
+      <td>EN node, IO0 node, 3V3, GND, TXD0, RXD0</td>
+      <td>Test points TP1 to TP6</td>
+      <td>Probing and factory programming access</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Communication Connections</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>From Board and Pin</th>
+      <th>To Component and Pin</th>
+      <th>Function</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>J1 D+ pins (both tied together)</td>
+      <td>D1 ESD array, then U1 IO20</td>
+      <td>Native USB D+ line</td>
+    </tr>
+    <tr>
+      <td>J1 D- pins (both tied together)</td>
+      <td>D1 ESD array, then U1 IO19</td>
+      <td>Native USB D- line</td>
+    </tr>
+    <tr>
+      <td>D1 ground pin</td>
+      <td>Board GND plane</td>
+      <td>ESD return path. Keep it short.</td>
+    </tr>
+    <tr>
+      <td>U1 TXD0 pin</td>
+      <td>J2 pin 2 (TX)</td>
+      <td>UART output for logs and recovery</td>
+    </tr>
+    <tr>
+      <td>U1 RXD0 pin</td>
+      <td>J2 pin 3 (RX)</td>
+      <td>UART input</td>
+    </tr>
+    <tr>
+      <td>J2 pin 1</td>
+      <td>GND</td>
+      <td>UART ground</td>
+    </tr>
+    <tr>
+      <td>J2 pin 4</td>
+      <td>Leave unconnected (spare)</td>
+      <td>Keep 3V3 off this header so two supplies never fight</td>
+    </tr>
+  </tbody>
+</table>
+
+<p class="warning"><strong>Warning (polarity and USB-C):</strong> Check the connector datasheet before you draw the footprint. A wrong VBUS, GND or CC connection can damage the board and the USB port it is plugged into. Do not feed 5V into the 3V3 pin, because the module supply must stay within 3.0V to 3.6V.</p>
+
+<p class="warning"><strong>Warning (GPIO limits):</strong> ESP32-S3 GPIO pins accept 3.3V only. They are not 5V tolerant. Never connect a 5V signal straight to a GPIO or to the UART header.</p>
+
+<p class="warning"><strong>Warning (strapping pins):</strong> GPIO0, GPIO3, GPIO45 and GPIO46 are read at reset to choose boot behaviour. Do not hang extra circuits on them that force a level at reset. Check the strapping table in your module's datasheet before using them.</p>
+
+<h3>Details to Verify on Your Own Module</h3>
+
+<table>
+  <thead>
+    <tr>
+      <th>Item</th>
+      <th>What to Verify</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Module variant and unavailable pins</td>
+      <td>The datasheet pin table for your exact part number. Variants with extra flash or PSRAM may reserve some GPIOs.</td>
+    </tr>
+    <tr>
+      <td>Supply current requirement</td>
+      <td>The minimum current the module datasheet asks the supply to deliver. Size the LDO and USB source above it.</td>
+    </tr>
+    <tr>
+      <td>Antenna area</td>
+      <td>The datasheet keep-out and placement drawing. Keep copper, parts and metal away from the antenna end.</td>
+    </tr>
+    <tr>
+      <td>Capacitor values near the module</td>
+      <td>The module reference design. The values here are typical starting points.</td>
+    </tr>
+    <tr>
+      <td>USB-C connector pins</td>
+      <td>The datasheet of your exact receptacle, including shell and shield pins.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Schematic Diagram</h2>
+
+<p>Diagram 1 shows the power path.</p>
+
+<pre>
+   USB-C (J1)                                         ESP32-S3-WROOM-1 (U1)
+  +-----------+  VBUS   +----+     +-------------+   3V3   +---------------------+
+  |           |--------&gt;| F1 |----&gt;| U2: 3.3V LDO|--------&gt;| 3V3                 |
+  |    VBUS   |         +----+  |  |             |    |    |                     |
+  |           |                 |  +------+------+    |    |                     |
+  |           |                C1         |           +----+ C3 (10uF) beside pin|
+  |           |             (10uF)       C2               | C4 (100nF) beside pin|
+  |    GND    |-------------------+-------+---------------+ GND (pins + pad)     |
+  +-----------+                                          +---------------------+
+
+  All grounds join one ground plane. Keep C3 and C4 as close to the module 3V3 pin as possible.
+</pre>
+
+<p>Diagram 2 shows reset, boot, LED and USB-C identification.</p>
+
+<pre>
+  Reset circuit:
+
+  3V3 ---[R1 10k]---+--------------------------------&gt; U1 EN pin
+                    |
+                    +---[C5 1uF]--- GND
+                    |
+                    +---[SW1 RESET]--- GND
+
+
+  Boot circuit:
+
+  3V3 ---[R2 10k]---+--------------------------------&gt; U1 IO0 pin
+                    |
+                    +---[SW2 BOOT]--- GND
+
+
+  Status LED:
+
+  U1 IO2 ---[R3 1k]---[D2 LED anode to cathode]--- GND
+
+
+  USB-C identification:
+
+  J1 CC1 ---[R4 5.1k]--- GND
+  J1 CC2 ---[R5 5.1k]--- GND
+</pre>
+
+<p>Diagram 3 shows the communication lines.</p>
+
+<pre>
+  USB (native):
+
+  J1 D+ ----+----[D1 ESD array]----+----&gt; U1 IO20 (USB D+)
+  J1 D- ----+----[D1 ESD array]----+----&gt; U1 IO19 (USB D-)
+                   |
+                  GND
+
+  UART recovery header J2:
+
+  J2 pin 1 ---------- GND
+  J2 pin 2 (TX) &lt;---- U1 TXD0
+  J2 pin 3 (RX) ----&gt; U1 RXD0
+  J2 pin 4 ---------- not connected
+
+  Test points: 3V3, GND, EN, IO0, TXD0, RXD0
+</pre>
+
+<p><strong>Board revision note:</strong> If your module variant, regulator or USB-C connector differs from the parts named here, keep the same logic: a 3.3V supply with capacitors at the module, a pull-up and capacitor on EN, a pull-up and button on GPIO0, 5.1k resistors on both CC lines, ESD protection on D+ and D-, and UART on TXD0 and RXD0. Verify every pin against the datasheets of your actual parts.</p>
+
+<h2>Code (Arduino C++ Bring-Up Test)</h2>
+
+<p>This sketch does not run your product. It checks that the hardware is healthy: chip identity, memory, reset reason, a basic Wi-Fi radio check, the LED and the BOOT button.</p>
+
+<p><strong>Board package:</strong> esp32 by Espressif Systems. In the Arduino IDE, select the board called ESP32S3 Dev Module.</p>
+<p><strong>Libraries:</strong> None to install. The Wi-Fi library is part of the board package.</p>
+<p><strong>Tools menu settings:</strong> Set USB CDC On Boot to Enabled so the Serial Monitor works over native USB. Set Flash Size and PSRAM to match your exact module variant. A wrong PSRAM setting can stop the board from booting, so check your module's part number.</p>
+<p>Lines that start with the number symbol, such as include lines, are normal C++ commands, not formatting.</p>
+
+<pre><code>/*
+  ESP32-S3 Minimum Viable Production Circuit - Bring-Up Test
+  Tech Circuit Guide
+  Author: Hakimu Maganda
+  Hardware: ESP32-S3-WROOM-1 module on your own board
+
+  What it does:
+  - Prints chip model, revision, cores, CPU speed, flash, PSRAM, heap, MAC and reset reason
+  - Runs a basic Wi-Fi scan as a quick radio check
+  - Blinks the status LED
+  - Reports when the BOOT button (GPIO0) is pressed
+*/
+
+#include &lt;Arduino.h&gt;
+#include &lt;WiFi.h&gt;
+#include "esp_system.h"
+
+// ---------------- Pin settings (change if your board differs) ----------------
+const uint8_t LED_PIN         = 2;      // Status LED through a 1k resistor
+const uint8_t BOOT_BUTTON_PIN = 0;      // BOOT button to GND (external 10k pull-up)
+const bool    LED_ACTIVE_HIGH = true;   // true: HIGH turns the LED on
+
+// ---------------- Timing and feature settings ----------------
+const uint32_t SERIAL_BAUD           = 115200;
+const uint32_t SERIAL_WAIT_MS        = 3000;    // Wait for the USB serial port to appear
+const uint32_t BLINK_INTERVAL_MS     = 500;
+const bool     RUN_WIFI_SCAN         = true;    // Basic radio check
+const uint32_t WIFI_SCAN_INTERVAL_MS = 30000;
+
+// ---------------- Globals ----------------
+unsigned long lastBlink    = 0;
+unsigned long lastScan     = 0;
+bool          ledOn        = false;
+bool          lastButtonDown = false;
+
+// ---------------- LED helper ----------------
+void setLed(bool on) {
+  ledOn = on;
+  digitalWrite(LED_PIN, (on == LED_ACTIVE_HIGH) ? HIGH : LOW);
+}
+
+// ---------------- Reset reason to readable text ----------------
+const char* resetReasonText(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON:   return "Power-on";
+    case ESP_RST_EXT:       return "External reset pin (EN)";
+    case ESP_RST_SW:        return "Software reset";
+    case ESP_RST_PANIC:     return "Crash (panic)";
+    case ESP_RST_INT_WDT:   return "Interrupt watchdog";
+    case ESP_RST_TASK_WDT:  return "Task watchdog";
+    case ESP_RST_WDT:       return "Other watchdog";
+    case ESP_RST_DEEPSLEEP: return "Wake from deep sleep";
+    case ESP_RST_BROWNOUT:  return "Brownout (supply dipped)";
+    case ESP_RST_SDIO:      return "SDIO reset";
+    default:                return "Unknown";
+  }
+}
+
+// ---------------- Print the bring-up report ----------------
+void printReport() {
+  Serial.println();
+  Serial.println("=== ESP32-S3 bring-up report ===");
+  Serial.printf("Chip model     : %s\n", ESP.getChipModel());
+  Serial.printf("Chip revision  : %u\n", (unsigned)ESP.getChipRevision());
+  Serial.printf("CPU cores      : %u\n", (unsigned)ESP.getChipCores());
+  Serial.printf("CPU frequency  : %u MHz\n", (unsigned)ESP.getCpuFreqMHz());
+  Serial.printf("Flash size     : %u KB\n", (unsigned)(ESP.getFlashChipSize() / 1024));
+  Serial.printf("Flash speed    : %u MHz\n",
